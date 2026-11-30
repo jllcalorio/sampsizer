@@ -1,0 +1,12 @@
+^\.here$
+^AGENTS\.md$
+^LICENSE\.md$
+^cran-comments\.md$
+^CRAN-SUBMISSION$
+^\.github$
+^\.Rproj\.user$
+^.*\.Rproj$
+^\.claude$
+^rsconnect$
+^README\.Rmd$
+^dev$

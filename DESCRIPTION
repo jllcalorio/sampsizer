@@ -1,0 +1,41 @@
+Package: sampsizer
+Title: Sample Size Calculations Replicating 'G*Power' Procedures
+Version: 1.0.0
+Date: 2026-11-29
+Authors@R:
+    person("John Lennon", "Calorio", , "jllcalorio@gmail.com", role = c("aut", "cre"))
+Description: Sample size calculations for the statistical tests most used in
+    journal articles, reproducing the algorithms of 'G*Power' 3.1 (Faul et
+    al. (2007) <doi:10.3758/BF03193146>; Faul et al. (2009)
+    <doi:10.3758/BRM.41.4.1149>): Pearson correlation (exact bivariate normal
+    model), linear multiple regression, logistic and Poisson regression
+    (Demidenko (2007) <doi:10.1002/sim.2771>), t tests and their Wilcoxon
+    counterparts, one-way, factorial, repeated-measures and mixed analysis of
+    variance, analysis of covariance and chi-square tests. Also provides
+    precision-based formulas (Cochran, Slovin/Yamane, Krejcie and Morgan
+    (1970) <doi:10.1177/001316447003000308>) with the finite population
+    correction, sensitivity and specificity (Buderer (1996)
+    <doi:10.1111/j.1553-2712.1996.tb03538.x>), case-control and cohort
+    studies, rare-event detection, design effects for multi-center and
+    cluster designs, attrition, stratified allocation, effect size conversion
+    and interpretation, plots, and manuscript-ready text. A 'shiny'
+    application explains where to find each input in published studies.
+    Power for t, F and chi-square tests is computed with 'pwr'.
+License: MIT + file LICENSE
+URL: https://github.com/jllcalorio/sampsizer
+BugReports: https://github.com/jllcalorio/sampsizer/issues
+Depends:
+    R (>= 4.1.0)
+Imports:
+    bslib (>= 0.6.0),
+    graphics,
+    grDevices,
+    pwr,
+    shiny (>= 1.8.0),
+    stats,
+    tools,
+    utils
+Config/roxygen2/version: 8.1.1
+Encoding: UTF-8
+Language: en-US
+Roxygen: list(markdown = TRUE)

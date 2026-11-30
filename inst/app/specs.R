@@ -1321,7 +1321,7 @@ $(document).on('click', '.ss-copy', function () {
   ssClip(html, text).then(function () { ssFlash(btn, 'Copied'); },
                           function () { ssFlash(btn, 'Copy blocked by the browser'); });
 });
-/* Determine pop-ups: moved to <body> so they sit above everything; the server closes them after a transfer. */
+/* Determine pop-ups: moved to the document body so they sit above everything; the server closes them after a transfer. */
 $(document).on('show.bs.modal', '.ss-modal', function () { if (this.parentElement !== document.body) document.body.appendChild(this); });
 $(function () {
   Shiny.addCustomMessageHandler('ss_modal', function (m) {

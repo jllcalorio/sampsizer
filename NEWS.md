@@ -1,6 +1,10 @@
 # sampsizer 1.0.0
 
 * Initial release.
+* ANOVA results are reported as eta-squared or partial eta-squared and overall
+  linear regression as R², as articles report them (the functions still take
+  Cohen's f and f²; the app takes eta-squared and R²). Study plans keep the final
+  sample size divisible by the number of equal groups.
 * G*Power 3.1 procedures: exact correlation (bivariate normal model), linear
   multiple regression (R² deviation from zero and R² increase), logistic and
   Poisson regression, t tests and their Wilcoxon counterparts (A.R.E. method),

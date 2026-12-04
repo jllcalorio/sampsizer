@@ -50,6 +50,15 @@ hypothesis names) used in the manuscript text.}
 An object of class \code{ssc_plan}.
 }
 \description{
+When analyses assume equal groups (ANOVA groups or cells, mixed-design
+groups, 1:1 two-group designs), the final sample size is also kept divisible
+by the number of groups (by the least common multiple across analyses):
+with a fixed number of clusters the cluster size is rounded up accordingly,
+and any remaining shortfall is added after the last adjustment (spread over
+the strata when there are any). A paired design counts pairs, so it needs no
+such rounding.
+}
+\details{
 When a study has several planned analyses, the sample size is the largest
 requirement among them, so that no analysis is underpowered. The governing
 sample size is then adjusted, in this order, for (1) clustering in
@@ -58,8 +67,7 @@ non-response or dropout, and (3) stratified (proportional) allocation with
 an optional minimum per stratum. The finite population correction belongs
 to the precision-based formulas and is set in those calculations (see
 \code{\link[=ss_proportion]{ss_proportion()}}).
-}
-\details{
+
 Design effect with a known average cluster (center) size m:
 \eqn{DEFF = 1 + [(CV^2 + 1)m - 1]\rho_{ICC}} (Kish, 1965; Eldridge et al.,
 2006). With a fixed number of clusters k, the cluster size is

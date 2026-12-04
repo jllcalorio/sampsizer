@@ -148,15 +148,15 @@ ref_list <- function(refs) tags$ol(class = "ss-refs", lapply(refs, function(r) t
 
 # Manuscript view with three copies. Word gets the rendered section with the formulas as MathML,
 # which Word turns into editable equations. Google Docs cannot import equations, so it gets the
-# formulas as Unicode text. `ms(...)` passes its arguments on to manuscript_text().
+# formulas as pictures and sub/superscripts as text formatting (Unicode text if the browser cannot). `ms(...)` passes its arguments on to manuscript_text().
 ms_view <- function(id, ms, extra = NULL) {
   plain <- paste0(id, "_plain")
   tagList(
     div(class = "d-flex gap-2 flex-wrap mb-2 align-items-center",
         copy_btn(id, "Copy for Word", "word", plain,
                  "Paste into Word: headings, tables and references keep their format, and the formulas become editable Word equations."),
-        copy_btn(paste0(id, "_docs"), "Copy for Google Docs", "html", plain,
-                 "Paste into Google Docs: headings, tables and references keep their format. Google Docs cannot import equations, so the formulas are pasted as text."),
+        copy_btn(id, "Copy for Google Docs", "docs", plain,
+                 "Paste into Google Docs: headings, tables and references keep their format. Google Docs cannot import equations, so the formulas are pasted as pictures."),
         copy_btn(paste0(id, "_latex"), "Copy for LaTeX", "text", NULL,
                  "LaTeX source of this section. Needs \\usepackage{amsmath} and \\usepackage{url} (or hyperref)."),
         extra),
@@ -442,8 +442,7 @@ plan_ui <- function() {
            card_body(checkboxGroupInput("ms_parts", NULL, c("Calculation details" = "details", "Formulas" = "formulas",
                                                           "References" = "references"),
                                         selected = c("details", "formulas", "references"), inline = TRUE, width = "100%"),
-                     uiOutput("plan_ms"))),
-      card(card_header("Formulas"), card_body(uiOutput("plan_formulas")))
+                     uiOutput("plan_ms")))
     )
   )
 }
@@ -476,7 +475,7 @@ plan_server <- function(input, output, session, plan) {
                        choiceNames = lapply(seq_along(p), function(i) span(
                          if (nzchar(p[[i]]$label)) tags$b(p[[i]]$label, ": "), p[[i]]$calc$name,
                          " — ", tags$b(paste0("N = ", format(ns[i], big.mark = ","))),
-                         if (i == gov) span(class = "badge text-bg-primary ms-1", "largest"))))
+                         if (i == gov && length(p) > 1) span(class = "badge text-bg-primary ms-1", "largest"))))
   })
   observeEvent(input$plan_remove, {
     i <- as.integer(input$plan_sel)
@@ -488,7 +487,7 @@ plan_server <- function(input, output, session, plan) {
     div(class = "ss-hero",
         div(class = "ss-hero-lab", "Target sample size"),
         div(class = "ss-hero-num", format(x$n, big.mark = ",")),
-        div(class = "ss-hero-sub", sprintf("governed by: %s", x$calcs[[x$governing]]$name)))
+        div(class = "ss-hero-sub", paste0(if (length(x$calcs) > 1) "governed by: ", x$calcs[[x$governing]]$name)))
   })
   output$plan_steps <- renderUI({
     st <- obj()$steps
@@ -523,7 +522,6 @@ plan_server <- function(input, output, session, plan) {
                                      downloadButton("plan_dl", "Download .txt", class = "btn-sm btn-outline-primary")))
   output$plan_dl <- downloadHandler(filename = function() "sample-size-calculation.txt",
                                     content = function(file) writeLines(enc2utf8(ms(format = "text")), file, useBytes = TRUE))
-  output$plan_formulas <- renderUI(formula_view(ss_formulas(obj()), "plan_formula_tex"))
 }
 
 source("specs.R", local = TRUE, encoding = "UTF-8")

@@ -25,9 +25,9 @@
 )
 .bench$dz <- .bench$d
 
-.label_cut <- function(v, cut) {
+.label_cut <- function(v, cut, tol = 0.01) {
   nm <- names(cut)
-  hit <- which(abs(v - cut) <= 0.01 * cut)
+  hit <- which(abs(v - cut) <= tol * cut)
   if (length(hit)) return(nm[hit[1]])
   if (v < cut[1]) return(paste("below", nm[1]))
   if (v > cut[length(cut)]) return(nm[length(cut)])
@@ -39,8 +39,8 @@
 #'
 #' Classifies an effect size as very small, small, medium, large, very large
 #' or huge, including in-between categories such as "small-to-medium" and
-#' "medium-to-large". A value within 1% of a benchmark takes that benchmark's
-#' name; a value between two benchmarks is labelled "lower-to-upper".
+#' "medium-to-large". A value within 1% of a benchmark (2.5% for eta-squared and
+#' R-squared, whose benchmarks are rounded) takes that benchmark's name; a value between two benchmarks is labelled "lower-to-upper".
 #'
 #' Benchmarks: Cohen (1988) for all indices, extended with very small
 #' (0.01), very large (1.2) and huge (2.0) for d by Sawilowsky (2009); the
@@ -88,7 +88,8 @@ interpret_es <- function(value, type) {
   v <- abs(value)
   if (type == "or" && v < 1) v <- 1 / v
   out <- do.call(rbind, lapply(sets, function(s) {
-    lab <- .label_cut(v, s$cut)
+    # published eta-squared and R-squared benchmarks are rounded conversions (f = .25 is .0588, not .06)
+    lab <- .label_cut(v, s$cut, if (type %in% c("eta2", "R2")) 0.025 else 0.01)
     ext <- !is.null(s$ext) && grepl("very|huge", lab)
     data.frame(source = if (ext) paste(s$source, s$ext, sep = "; ") else s$source,
                label = lab,

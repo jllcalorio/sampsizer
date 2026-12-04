@@ -21,8 +21,8 @@ values of each row as named numeric vectors.
 \description{
 Classifies an effect size as very small, small, medium, large, very large
 or huge, including in-between categories such as "small-to-medium" and
-"medium-to-large". A value within 1\% of a benchmark takes that benchmark's
-name; a value between two benchmarks is labelled "lower-to-upper".
+"medium-to-large". A value within 1\% of a benchmark (2.5\% for eta-squared and
+R-squared, whose benchmarks are rounded) takes that benchmark's name; a value between two benchmarks is labelled "lower-to-upper".
 }
 \details{
 Benchmarks: Cohen (1988) for all indices, extended with very small

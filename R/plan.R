@@ -1,5 +1,12 @@
 # Study plan: combine calculations, adjust, allocate, and write it up ---------
 
+.gcd <- function(a, b) if (b == 0) a else .gcd(b, a %% b)
+
+# Number of equal groups (or design cells) an analysis assumes; 1 when its total need not divide.
+.n_equal <- function(z) {
+  if (!is.null(z$cells)) z$cells else if (length(z$groups) > 1 && length(unique(z$groups)) == 1) length(z$groups) else 1
+}
+
 .refs <- c(
   faul2007 = "Faul, F., Erdfelder, E., Lang, A.-G., & Buchner, A. (2007). G*Power 3: A flexible statistical power analysis program for the social, behavioral, and biomedical sciences. Behavior Research Methods, 39(2), 175\u2013191. https://doi.org/10.3758/BF03193146",
   faul2009 = "Faul, F., Erdfelder, E., Buchner, A., & Lang, A.-G. (2009). Statistical power analyses using G*Power 3.1: Tests for correlation and regression analyses. Behavior Research Methods, 41(4), 1149\u20131160. https://doi.org/10.3758/BRM.41.4.1149",
@@ -138,6 +145,14 @@ allocate_strata <- function(n, sizes = NULL, props = NULL, min_n = NULL) {
 
 #' Combine sample size calculations into a study plan
 #'
+#' When analyses assume equal groups (ANOVA groups or cells, mixed-design
+#' groups, 1:1 two-group designs), the final sample size is also kept divisible
+#' by the number of groups (by the least common multiple across analyses):
+#' with a fixed number of clusters the cluster size is rounded up accordingly,
+#' and any remaining shortfall is added after the last adjustment (spread over
+#' the strata when there are any). A paired design counts pairs, so it needs no
+#' such rounding.
+#'
 #' When a study has several planned analyses, the sample size is the largest
 #' requirement among them, so that no analysis is underpowered. The governing
 #' sample size is then adjusted, in this order, for (1) clustering in
@@ -202,7 +217,8 @@ ss_plan <- function(..., icc = NULL, cluster_size = NULL, n_clusters = NULL, cv 
   gov <- which.max(ns)
   n <- ns[gov]
   groups <- calcs[[gov]]$groups
-  steps <- data.frame(step = "Required sample size (largest across analyses)", n = n,
+  eq <- Reduce(function(a, b) a * b / .gcd(a, b), vapply(calcs, .n_equal, 0), 1)
+  steps <- data.frame(step = if (length(calcs) > 1) "Required sample size (largest across analyses)" else "Required sample size", n = n,
                       detail = calcs[[gov]]$name, stringsAsFactors = FALSE)
   ghist <- list(required = groups)
   adj <- function(g, f) if (is.null(g)) NULL else ceiling(g * f - 1e-9)
@@ -226,11 +242,14 @@ ss_plan <- function(..., icc = NULL, cluster_size = NULL, n_clusters = NULL, cv 
         stop(sprintf("With ICC = %s, at least %d centers/clusters are needed for N = %s; add clusters or use a cluster size.",
                      .fmt(icc), floor(n * (1 + cv^2) * icc) + 1, .n_fmt(n)), call. = FALSE)
       m <- ceiling(n * (1 - icc) / den - 1e-9)
+      m_step <- eq / .gcd(eq, n_clusters)   # k x m must also split into the equal groups
+      m <- m_step * ceiling(m / m_step)
       n_new <- n_clusters * m
       deff <- n_new / n
-      groups <- adj(groups, deff)
+      groups <- if (.n_equal(list(groups = groups)) > 1) groups * 0 + ceiling(n_new / length(groups)) else adj(groups, deff)
       detail <- sprintf("k = %d centers/clusters of m = %s: m = N(1 \u2212 ICC)/[k \u2212 N(1 + CV\u00b2)ICC] (ICC = %s, CV = %s); effective DEFF = %s",
                         n_clusters, .n_fmt(m), .fmt(icc), .fmt(cv), .fmt(deff, 4))
+      if (m_step > 1) detail <- sprintf("%s; m rounded up to a multiple of %s so that N splits into equal groups", detail, .n_fmt(m_step))
       cl <- list(mode = "number", m = m, k = n_clusters)
     }
     steps <- rbind(steps, data.frame(step = "After the design effect (clustering / multi-center)",
@@ -260,11 +279,34 @@ ss_plan <- function(..., icc = NULL, cluster_size = NULL, n_clusters = NULL, cv 
                                      detail = sprintf("proportional allocation, rounded up%s",
                                                       if (!is.null(min_stratum) && !is.na(min_stratum)) sprintf(", minimum %s per stratum", .n_fmt(ceiling(min_stratum))) else "")))
   }
+  rounded <- NULL
+  if (n %% eq != 0) {
+    target <- eq * ceiling(n / eq)
+    if (!is.null(alloc)) {
+      extra <- numeric(nrow(alloc))
+      room <- if (strata_type == "sizes") unname(floor(strata)) - alloc$n else rep(Inf, nrow(alloc))
+      while (sum(extra) < target - n && any(extra < room)) {
+        open <- which(extra < room)
+        i <- open[which.min((alloc$n + extra - alloc$proportional)[open])]
+        extra[i] <- extra[i] + 1
+      }
+      alloc$n <- alloc$n + extra
+      alloc$note <- ifelse(extra > 0, paste0(alloc$note, ifelse(nzchar(alloc$note), "; ", ""), "+", extra, " for equal groups"), alloc$note)
+      target <- n + sum(extra)   # short of a multiple only when every stratum is already a census
+    }
+    if (target > n) rounded <- list(from = n, to = target, groups = eq)
+    n <- target
+    steps <- rbind(steps, data.frame(step = "Rounded up for equal groups", n = n,
+                                     detail = if (n %% eq == 0) sprintf("next multiple of %s (equal groups)", .n_fmt(eq)) else
+                                       sprintf("every stratum is sampled in full, so a multiple of %s cannot be reached", .n_fmt(eq))))
+  }
+  if (.n_equal(list(groups = groups)) > 1) groups <- groups * 0 + ceiling(n / length(groups))
   structure(list(calcs = calcs, labels = labels, required = ns, governing = gov,
                  steps = steps, n = n, groups = groups, deff = deff, cluster = cl,
                  attrition = if (!is.null(attrition) && !is.na(attrition) && attrition > 0) attrition else NULL,
                  allocation = alloc, min_stratum = min_stratum,
-                 strata_type = if (!is.null(alloc)) strata_type, group_history = ghist),
+                 strata_type = if (!is.null(alloc)) strata_type, group_history = ghist,
+                 equal_groups = eq, rounded = rounded),
             class = "ssc_plan")
 }
 
@@ -275,8 +317,8 @@ print.ssc_plan <- function(x, ...) {
   cat("Sample size plan\n\nPlanned analyses\n")
   lab <- .calc_labels(x)
   for (i in seq_along(x$calcs))
-    cat(sprintf("  %s %-60s N = %s\n", if (i == x$governing) "*" else " ", lab[i], .n_fmt(x$required[i])))
-  cat("  (* governing analysis: largest requirement)\n\nSteps\n")
+    cat(sprintf("  %s %-60s N = %s\n", if (i == x$governing && length(x$calcs) > 1) "*" else " ", lab[i], .n_fmt(x$required[i])))
+  cat(if (length(x$calcs) > 1) "  (* governing analysis: largest requirement)\n", "\nSteps\n", sep = "")
   for (i in seq_len(nrow(x$steps)))
     cat(sprintf("  %-52s N = %s\n", x$steps$step[i], .n_fmt(x$steps$n[i])))
   if (!is.null(x$allocation)) {
@@ -334,7 +376,10 @@ manuscript_text <- function(x, details = TRUE, formulas = TRUE, references = TRU
                             format = c("text", "html", "latex"), math = c("tex", "unicode")) {
   format <- match.arg(format)
   math <- match.arg(math)
-  if (inherits(x, "ssc")) x <- ss_plan(x)
+  if (inherits(x, "ssc")) {
+    x$cells <- NULL   # one calculation on its own keeps its G*Power N; only study plans round to equal cells
+    x <- ss_plan(x)
+  }
   if (!inherits(x, "ssc_plan")) stop("`x` must be an ssc or ssc_plan object.", call. = FALSE)
   calcs <- x$calcs
   k <- length(calcs)
@@ -396,7 +441,12 @@ manuscript_text <- function(x, details = TRUE, formulas = TRUE, references = TRU
     paras <- c(paras, sprintf("The sample was allocated to the %d strata in proportion to their size (n\u2095 = N \u00d7 W\u2095, where W\u2095 is the share of stratum h), rounding up%s: %s. Because of the rounding%s, the allocated total is N = %s.",
                               nrow(a), if (has_min) sprintf(" and with a minimum of %s participants per stratum", .n_fmt(ceiling(x$min_stratum))) else "",
                               paste0(a$stratum, " = ", .n_fmt(a$n), ifelse(nzchar(a$note), paste0(" (", a$note, ")"), ""), collapse = "; "),
-                              if (has_min) " and the minimum per stratum" else "", .n_fmt(x$n)))
+                              paste0(if (has_min) " and the minimum per stratum" else "",
+                                     if (!is.null(x$rounded)) sprintf(", and the additions for %s equal groups", .n_fmt(x$rounded$groups)) else ""),
+                              .n_fmt(x$n)))
+  } else if (!is.null(x$rounded)) {
+    paras <- c(paras, sprintf("So that the participants can be divided into equal groups, the sample size was rounded up from N = %s to the next multiple of %s, N = %s (%s per group).",
+                              .n_fmt(x$rounded$from), .n_fmt(x$rounded$groups), .n_fmt(x$n), .n_fmt(x$n / x$rounded$groups)))
   }
   paras <- c(paras, sprintf("Therefore, the target sample size is N = %s.", .n_fmt(x$n)))
   det <- lapply(seq_len(k), function(i) {

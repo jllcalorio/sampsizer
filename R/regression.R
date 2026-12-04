@@ -42,9 +42,11 @@ ss_regression <- function(f2 = 0.15, predictors = 5, tested = predictors,
   .chk_ap(alpha, power)
   inc <- tested < predictors
   # pwr's lambda = f2 (u + v + 1) equals G*Power's f2 N only for the omnibus test.
-  pf <- function(n, es = f2) {
+  # The overall model is reported as R-squared, an increase as f-squared; power_fun() takes that metric.
+  es0 <- if (inc) f2 else f2 / (1 + f2)
+  pf <- function(n, es = es0) {
     if (inc) .pow_f(es * n, tested, n - predictors - 1, alpha) else
-      .pwr(pwr::pwr.f2.test(u = predictors, v = n - predictors - 1, f2 = es, sig.level = alpha))
+      .pwr(pwr::pwr.f2.test(u = predictors, v = n - predictors - 1, f2 = es / (1 - es), sig.level = alpha))
   }
   start <- ((stats::qnorm(1 - alpha) + stats::qnorm(power))^2 + tested) / f2
   n <- .min_n(pf, power, lo = predictors + 2, start = start)
@@ -56,7 +58,7 @@ ss_regression <- function(f2 = 0.15, predictors = 5, tested = predictors,
     inputs[["Number of tested predictors"]] <- tested
     inputs[["Total number of predictors"]] <- predictors
   } else {
-    inputs[["Number of predictors"]] <- predictors
+    inputs <- c(list("Effect size R\u00b2" = es0), inputs, list(`Number of predictors` = predictors))
   }
   outputs <- list("Noncentrality parameter \u03bb" = f2 * n, `Critical F` = fc,
                   `Numerator df` = tested, `Denominator df` = df2,
@@ -72,18 +74,18 @@ ss_regression <- function(f2 = 0.15, predictors = 5, tested = predictors,
   text <- sprintf("Power = P(F\u2032(q, N \u2212 p \u2212 1; \u03bb) > F\u2081\u208b\u03b1(q, N \u2212 p \u2212 1)), with noncentrality \u03bb = f\u00b2 \u00d7 N, q = %d tested predictor(s) and p = %d predictor(s) in total; N is the smallest sample size giving the target power. %s",
                   tested, predictors,
                   if (inc) "f\u00b2 = (R\u00b2full \u2212 R\u00b2reduced)/(1 \u2212 R\u00b2full)." else "f\u00b2 = R\u00b2/(1 \u2212 R\u00b2).")
-  es <- list(type = "f2", value = f2, symbol = "f\u00b2")
+  es <- if (inc) list(type = "f2", value = f2, symbol = "f\u00b2") else list(type = "R2", value = es0, symbol = "R\u00b2")
   sentence <- sprintf(
-    "For the %s with %s, an a priori power analysis (F test) indicated that a total sample size of N = %s was required to detect an effect of f\u00b2 = %s%s with \u03b1 = %s and power (1 \u2212 \u03b2) = %s (actual power = %s; \u03bb = %s, critical F(%d, %s) = %s).",
+    "For the %s with %s, an a priori power analysis (F test) indicated that a total sample size of N = %s was required to detect an effect of %s = %s%s with \u03b1 = %s and power (1 \u2212 \u03b2) = %s (actual power = %s; \u03bb = %s, critical F(%d, %s) = %s).",
     name,
     if (inc) sprintf("%d tested predictor(s) among %d predictors", tested, predictors) else
       sprintf("%d predictor%s", predictors, if (predictors > 1) "s" else ""),
-    .n_fmt(n), .apa(f2, 2),
-    .es_phrase(es, sprintf("%s = %s", if (inc) "partial R\u00b2" else "R\u00b2", .apa(f2 / (1 + f2), 3, FALSE))),
+    .n_fmt(n), es$symbol, if (inc) .apa(f2, 2) else .apa(es0, 3, FALSE),
+    .es_phrase(es, if (inc) sprintf("partial R\u00b2 = %s", .apa(f2 / (1 + f2), 3, FALSE)) else sprintf("Cohen's f\u00b2 = %s", .apa(f2, 2))),
     .apa(alpha, 2, FALSE), .apa(power, 2, FALSE),
     .apa(pf(n), 3, FALSE), .apa(f2 * n, 2), tested, .n_fmt(df2), .apa(fc, 2))
   .ssc(test = test, name = name, inputs = inputs, outputs = outputs, n = n,
-       power = pf(n), es = es,
+       power = pf(n), es = es, es_axis = .axis(es$symbol, es$value, lim = c(0, if (inc) Inf else 1)),
        method = if (inc) "Noncentral F distribution" else "Noncentral F distribution (pwr; Champely, 2020)",
        formula = list(tex = tex, text = text), sentence = sentence,
        refs = c("faul2009", "cohen1988"), power_fun = pf, target = power,

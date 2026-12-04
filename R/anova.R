@@ -6,10 +6,15 @@
   c(l, list(`Denominator df` = df2, `Total sample size` = n, `Actual power` = pw))
 }
 
+# ANOVA effects are reported as (partial) eta-squared; power_fun() takes that metric.
+.eta <- function(f) f^2 / (1 + f^2)
+.eta_f <- function(eta2) sqrt(eta2 / (1 - eta2))
+.es_eta <- function(f, symbol = "partial \u03b7\u00b2") list(type = "eta2", value = .eta(f), symbol = symbol)
+
 .f_sentence <- function(what, n, f, es, alpha, power, pw, lambda, df1, df2, fc, extra = "") {
-  sprintf("For the %s, an a priori power analysis (F test) indicated that a total sample size of N = %s%s was required to detect an effect of Cohen's f = %s%s with \u03b1 = %s and power (1 \u2212 \u03b2) = %s (actual power = %s; \u03bb = %s, critical F(%s, %s) = %s).",
-          what, .n_fmt(n), extra, .apa(f, 2),
-          .es_phrase(es, sprintf("partial \u03b7\u00b2 = %s", .apa(f^2 / (1 + f^2), 3, FALSE))),
+  sprintf("For the %s, an a priori power analysis (F test) indicated that a total sample size of N = %s%s was required to detect an effect of %s = %s%s with \u03b1 = %s and power (1 \u2212 \u03b2) = %s (actual power = %s; \u03bb = %s, critical F(%s, %s) = %s).",
+          what, .n_fmt(n), extra, es$symbol, .apa(es$value, 3, FALSE),
+          .es_phrase(es, sprintf("Cohen's f = %s", .apa(f, 2))),
           .apa(alpha, 2, FALSE), .apa(power, 2, FALSE), .apa(pw, 3, FALSE),
           .apa(lambda, 2), .fmt(round(df1, 2)), .fmt(round(df2, 2)), .apa(fc, 2))
 }
@@ -42,20 +47,21 @@ ss_anova_oneway <- function(f = 0.25, groups = 5, alpha = 0.05, power = 0.80) {
   .chk(f, "f", 0, Inf, TRUE)
   .chk(groups, "groups", 2, 1000, int = TRUE)
   .chk_ap(alpha, power)
-  pf <- function(n, es = f) .pwr(pwr::pwr.anova.test(k = groups, n = n / groups, f = es, sig.level = alpha))
+  pf <- function(n, es = .eta(f)) .pwr(pwr::pwr.anova.test(k = groups, n = n / groups, f = .eta_f(es), sig.level = alpha))
   start <- ((stats::qnorm(1 - alpha) + stats::qnorm(power))^2 + groups - 1) / f^2
   # G*Power assumes equal group sizes here, so N is a multiple of k.
   n <- groups * .min_n(function(m) pf(groups * m), power, lo = 2, start = start / groups)
   df2 <- n - groups
   fc <- stats::qf(1 - alpha, groups - 1, df2)
-  es <- list(type = "f", value = f, symbol = "f")
+  es <- .es_eta(f, "\u03b7\u00b2")
   per <- ceiling(n / groups)
   tex <- c("1-\\beta = P\\left(F'_{k-1,\\,N-k,\\,\\lambda} > F_{1-\\alpha;\\,k-1,\\,N-k}\\right), \\qquad \\lambda = f^{2} N",
            "f = \\frac{\\sigma_m}{\\sigma} = \\sqrt{\\frac{\\eta^{2}}{1-\\eta^{2}}}, \\qquad \\sigma_m = \\sqrt{\\textstyle\\sum_i w_i(\\mu_i - \\bar\\mu)^{2}}")
   text <- sprintf("Power = P(F\u2032(k \u2212 1, N \u2212 k; \u03bb) > F\u2081\u208b\u03b1(k \u2212 1, N \u2212 k)) with \u03bb = f\u00b2 \u00d7 N and k = %d groups; N is the smallest sample size giving the target power. Effect size f = \u03c3m/\u03c3 = \u221a(\u03b7\u00b2/(1 \u2212 \u03b7\u00b2)).", groups)
   .ssc(test = "ANOVA: Fixed effects, omnibus, one-way", name = "one-way ANOVA",
-       inputs = list(`Effect size f` = f, "Significance level \u03b1" = alpha,
+       inputs = list("Effect size \u03b7\u00b2" = es$value, `Cohen's f` = f, "Significance level \u03b1" = alpha,
                      "Power (1 \u2212 \u03b2)" = power, `Number of groups` = groups),
+       es_axis = .axis(es$symbol, es$value, lim = c(0, 1)),
        outputs = .f_outputs(f^2 * n, fc, groups - 1, df2, n, pf(n)), n = n,
        power = pf(n), es = es, groups = stats::setNames(rep(per, groups), paste("Group", seq_len(groups))),
        method = "Noncentral F distribution (pwr; Champely, 2020)", formula = list(tex = tex, text = text),
@@ -108,14 +114,14 @@ ss_anova_factorial <- function(f = 0.25, df_num = 1, groups = 4, covariates = 0,
   .chk(groups, "groups", 1, 10000, int = TRUE)
   .chk(covariates, "covariates", 0, 1000, int = TRUE)
   .chk_ap(alpha, power)
-  pf <- function(n, es = f) .pow_f(es^2 * n, df_num, n - groups - covariates, alpha)
+  pf <- function(n, es = .eta(f)) .pow_f(.eta_f(es)^2 * n, df_num, n - groups - covariates, alpha)
   start <- ((stats::qnorm(1 - alpha) + stats::qnorm(power))^2 + df_num) / f^2
   n <- .min_n(pf, power, lo = groups + covariates + 1, start = start)
   df2 <- n - groups - covariates
   fc <- stats::qf(1 - alpha, df_num, df2)
-  es <- list(type = "f", value = f, symbol = "f")
+  es <- .es_eta(f)
   anc <- covariates > 0
-  inputs <- list(`Effect size f` = f, "Significance level \u03b1" = alpha,
+  inputs <- list("Effect size partial \u03b7\u00b2" = es$value, `Cohen's f` = f, "Significance level \u03b1" = alpha,
                  "Power (1 \u2212 \u03b2)" = power, `Numerator df` = df_num,
                  `Number of groups` = groups)
   if (anc) inputs[["Number of covariates"]] <- covariates
@@ -125,11 +131,12 @@ ss_anova_factorial <- function(f = 0.25, df_num = 1, groups = 4, covariates = 0,
     sprintf(", numerator df = %d", df_num))
   tex <- c(sprintf("1-\\beta = P\\left(F'_{df_1,\\,N-g%s,\\,\\lambda} > F_{1-\\alpha;\\,df_1,\\,N-g%s}\\right), \\qquad \\lambda = f^{2} N",
                    if (anc) "-c" else "", if (anc) "-c" else ""),
+           "f = \\sqrt{\\frac{\\eta^{2}}{1-\\eta^{2}}}",
            "df_1(A) = a-1, \\quad df_1(A\\times B) = (a-1)(b-1), \\quad g = a \\times b")
-  text <- sprintf("Power = P(F\u2032(df\u2081, N \u2212 g%s; \u03bb) > F\u2081\u208b\u03b1(df\u2081, N \u2212 g%s)) with \u03bb = f\u00b2 \u00d7 N, numerator df\u2081 = %d, g = %d groups (cells)%s; N is the smallest sample size giving the target power. Numerator df: a \u2212 1 for a main effect, (a \u2212 1)(b \u2212 1) for an A \u00d7 B interaction.",
+  text <- sprintf("Power = P(F\u2032(df\u2081, N \u2212 g%s; \u03bb) > F\u2081\u208b\u03b1(df\u2081, N \u2212 g%s)) with \u03bb = f\u00b2 \u00d7 N, numerator df\u2081 = %d, g = %d groups (cells)%s; N is the smallest sample size giving the target power. Numerator df: a \u2212 1 for a main effect, (a \u2212 1)(b \u2212 1) for an A \u00d7 B interaction. Effect size f = \u221a(\u03b7\u00b2/(1 \u2212 \u03b7\u00b2)), with \u03b7\u00b2 the partial eta-squared.",
                   if (anc) " \u2212 c" else "", if (anc) " \u2212 c" else "", df_num, groups,
                   if (anc) sprintf(" and c = %d covariate(s)", covariates) else "")
-  .ssc(test = if (anc) "ANCOVA: Fixed effects, main effects and interactions" else
+  res <- .ssc(test = if (anc) "ANCOVA: Fixed effects, main effects and interactions" else
          "ANOVA: Fixed effects, special, main effects and interactions",
        name = if (anc) "ANCOVA" else "factorial ANOVA", inputs = inputs,
        outputs = .f_outputs(f^2 * n, fc, df_num, df2, n, pf(n), with_df1 = FALSE), n = n,
@@ -138,8 +145,11 @@ ss_anova_factorial <- function(f = 0.25, df_num = 1, groups = 4, covariates = 0,
        sentence = .f_sentence(what, n, f, es, alpha, power, pf(n), f^2 * n, df_num, df2, fc),
        refs = c("faul2007", "cohen1988", "sawilowsky2009"), power_fun = pf, target = power,
        dist = list(family = "F", df1 = df_num, df2 = df2, ncp = f^2 * n, crit = fc),
+       es_axis = .axis(es$symbol, es$value, lim = c(0, 1)),
        symbols = c("beta", "F_nc", "F_crit", "alpha", "df1", "g_cells", if (anc) "c_cov", "N", "lambda", "f",
-                   "a_levels", "b_levels"))
+                   "eta2", "a_levels", "b_levels"))
+  res$cells <- groups   # ss_plan() rounds its final N to equal cells; the G*Power N here is not rounded
+  res
 }
 
 #' Sample size for repeated-measures and mixed ANOVA
@@ -217,16 +227,16 @@ ss_anova_rm <- function(f = 0.25, groups = 2, measurements = 2, rho = 0.5,
     if (es_spec == "spss") return(es^2 * dfs(n)[2])
     if (effect == "between") es^2 * n * m / (1 + (m - 1) * rho) else es^2 * n * m * epsilon / (1 - rho)
   }
-  pf <- function(n, es = f) {
+  pf <- function(n, es = .eta(f)) {
     d <- dfs(n)
-    .pow_f(lam(n, es), d[1], d[2], alpha)
+    .pow_f(lam(n, .eta_f(es)), d[1], d[2], alpha)
   }
   # As in G*Power, groups have equal size, so N is a multiple of k.
   n <- k * .min_n(function(np) pf(k * np), power, lo = 2, start = 2)
   d <- dfs(n)
   fc <- stats::qf(1 - alpha, d[1], d[2])
-  es <- list(type = "f", value = f, symbol = "f")
-  inputs <- list(`Effect size f` = f, "Significance level \u03b1" = alpha,
+  es <- .es_eta(f)
+  inputs <- list("Effect size partial \u03b7\u00b2" = es$value, `Cohen's f` = f, "Significance level \u03b1" = alpha,
                  "Power (1 \u2212 \u03b2)" = power, `Number of groups` = k,
                  `Number of measurements` = m)
   if (es_spec == "gpower") inputs[["Corr among rep measures"]] <- rho
@@ -246,13 +256,14 @@ ss_anova_rm <- function(f = 0.25, groups = 2, measurements = 2, rho = 0.5,
                    within = "df_1 = (m-1)\\varepsilon, \\quad df_2 = (N-k)(m-1)\\varepsilon",
                    interaction = "df_1 = (k-1)(m-1)\\varepsilon, \\quad df_2 = (N-k)(m-1)\\varepsilon")
   tex <- c("1-\\beta = P\\left(F'_{df_1,\\,df_2,\\,\\lambda} > F_{1-\\alpha;\\,df_1,\\,df_2}\\right)",
-           paste0(lam_tex, ", \\qquad ", df_tex))
+           paste0(lam_tex, ", \\qquad ", df_tex),
+           "f = \\sqrt{\\frac{\\eta^{2}}{1-\\eta^{2}}}")
   lam_txt <- if (es_spec == "spss") "\u03bb = f\u00b2 \u00d7 df\u2082 (f from the SPSS partial \u03b7\u00b2)" else if (effect == "between")
     "\u03bb = f\u00b2\u00b7N\u00b7m/(1 + (m \u2212 1)\u03c1)" else "\u03bb = f\u00b2\u00b7N\u00b7m\u00b7\u03b5/(1 \u2212 \u03c1)"
   df_txt <- switch(effect, between = "df\u2081 = k \u2212 1 and df\u2082 = N \u2212 k",
                    within = "df\u2081 = (m \u2212 1)\u03b5 and df\u2082 = (N \u2212 k)(m \u2212 1)\u03b5",
                    interaction = "df\u2081 = (k \u2212 1)(m \u2212 1)\u03b5 and df\u2082 = (N \u2212 k)(m \u2212 1)\u03b5")
-  text <- sprintf("Power = P(F\u2032(df\u2081, df\u2082; \u03bb) > F\u2081\u208b\u03b1(df\u2081, df\u2082)) with %s, %s, k = %d group(s), m = %d measurements%s; N is the smallest sample size giving the target power.",
+  text <- sprintf("Power = P(F\u2032(df\u2081, df\u2082; \u03bb) > F\u2081\u208b\u03b1(df\u2081, df\u2082)) with %s, %s, k = %d group(s), m = %d measurements%s; N is the smallest sample size giving the target power. Effect size f = \u221a(\u03b7\u00b2/(1 \u2212 \u03b7\u00b2)), with \u03b7\u00b2 the partial eta-squared.",
                   lam_txt, df_txt, k, m,
                   if (es_spec == "gpower") sprintf(", \u03c1 = %s among repeated measures%s", .fmt(rho, 3),
                                                    if (effect != "between") sprintf(" and \u03b5 = %s", .fmt(epsilon, 3)) else "") else "")
@@ -274,7 +285,8 @@ ss_anova_rm <- function(f = 0.25, groups = 2, measurements = 2, rho = 0.5,
        power_fun = pf, target = power,
        dist = list(family = "F", df1 = d[1], df2 = d[2], ncp = lam(n, f), crit = fc),
        symbols = c("beta", "F_nc", "F_crit", "alpha", "df1", "df2", "lambda", "f", "N", "m_meas",
-                   if (es_spec == "gpower") "rho_rm", if (effect != "between") "epsilon", "k_groups"))
+                   "eta2", if (es_spec == "gpower") "rho_rm", if (effect != "between") "epsilon", "k_groups"),
+       es_axis = .axis(es$symbol, es$value, lim = c(0, 1)))
 }
 
 # Chi-square tests ---------------------------------------------------------------

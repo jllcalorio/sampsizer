@@ -75,6 +75,27 @@ stopifnot(p$governing == 1, p$steps$n[2] == 225, sum(p$allocation$n) == p$n,
 stopifnot(allocate_strata(100, sizes = c(A = 500, B = 8), min_n = 10)$n == c(99, 8),
           grepl("\\min\\left(N_h", tail(ss_formulas(p)$blocks, 1)[[1]]$tex, fixed = TRUE))
 
+# Final N divides into equal groups after every adjustment; paired designs count pairs
+ok <- function(p, g) p$n %% g == 0 && sum(p$groups) == p$n && (is.null(p$allocation) || sum(p$allocation$n) == p$n)
+a1 <- ss_anova_oneway()
+stopifnot(ok(ss_plan(a1, attrition = 0.13, strata = c(A = 311, B = 207, C = 93)), 5),
+          ok(ss_plan(a1, icc = 0.05, n_clusters = 13), 5),
+          ok(ss_plan(a1, icc = 0.05, cluster_size = 7, attrition = 0.1, strata = c(A = 900, B = 100)), 5),
+          ss_plan(ss_anova_factorial(df_num = 2, groups = 6))$n %% 6 == 0,
+          ss_plan(a1, ss_anova_factorial(df_num = 2, groups = 6), attrition = 0.1)$n %% 30 == 0,
+          ss_plan(ss_ttest_paired(0.5), attrition = 0.1)$n == ceiling(34 / 0.9),
+          ss_plan(a1)$steps$step[1] == "Required sample size",
+          # a single calculation keeps its G*Power N; a fully censused population explains the shortfall
+          grepl("target sample size is N = 158", manuscript_text(ss_anova_factorial(df_num = 2, groups = 6))),
+          grepl("cannot be reached", tail(ss_plan(a1, strata = c(A = 100, B = 57))$steps$detail, 1)))
+
+# ANOVA and linear regression report eta-squared / R-squared, and power_fun() takes that metric
+r <- ss_regression()
+stopifnot(a1$es$type == "eta2", near(a1$power_fun(a1$n, a1$es$value), a1$power),
+          r$es$type == "R2", near(r$power_fun(r$n, r$es$value), r$power),
+          interpret_es(a1$es$value, "eta2")$label == "medium", interpret_es(0.06, "eta2")$label == "medium",
+          interpret_es(r$es$value, "R2")$label == "medium")
+
 # LaTeX export: one subscript group per run (no "double subscript" error), escaped specials, and
 # ASCII only for every calculator, so the copy compiles with pdfLaTeX
 stopifnot(identical(sampsizer:::.tex_text("z\u2081\u208b\u03b1/\u2082, R\u00b2, 95% & n\u2081"),

@@ -79,13 +79,21 @@ TEST_CHOICE <- function(t_label, w_label) sel("test", "Planned test", stats::set
 PARENT <- function() sel("parent", "Parent distribution", c("min ARE (most conservative)" = "min_are", "Normal" = "normal", "Laplace" = "laplace", "Logistic" = "logistic", "Uniform" = "uniform"),
                          "min_are", TIP$parent, cond = "input.test == 'wilcoxon'")
 
+# Effect sizes are entered as (partial) η² or R²; the calculation functions take Cohen's f and f².
+ratio_of <- function(x, name) {
+  if (!nz(x) || x <= 0 || x >= 1) stop(name, " must lie between 0 and 1 (both excluded).", call. = FALSE)
+  x / (1 - x)
+}
+eta_of <- function(f) as.numeric(f)^2 / (1 + as.numeric(f)^2)
+inp_eta2 <- function(label) num("eta2", label, 0.0588,
+  "The share of variance explained by the effect, as articles report it: 'η² = .06', 'ηp² = .10', 'partial η² = .10'. Small .01, medium .06, large .14 (Cohen, 1988). The default .0588 is exactly Cohen's f = 0.25 (medium), G*Power's default. Have another statistic? Use <b>Determine ⇒</b>. <br><i>G*Power field: Effect size f = √[η²/(1 − η²)]</i>", 0, 0.99, 0.01)
+
 # Determine methods shared by several ANOVA calculators ------------------------
-det_eta2 <- function(spss_note = FALSE) det("eta2", "η² or partial η² (G*Power: Direct)",
-  list(num("d_eta2", "η² or partial η² (ηp²)", 0.06, "From the ANOVA results, e.g. 'ηp² = .06' or 'partial η² = .06'. ω² can be entered here too.", 0, 0.99, 0.01)),
+det_f <- function(set = NULL) det("f", "Cohen's f",
+  list(num("d_f", "Cohen's f", 0.25, "If a study or a G*Power protocol reports f.", 0, NA, 0.05)),
   function(v) {
-    f <- es_f(eta2 = v$d_eta2)
-    list(value = f, show = show_es("f", f, sprintf("f = √[η²/(1 − η²)] = √[%s/(1 − %s)]%s", v$d_eta2, v$d_eta2,
-      if (spss_note) "<br>If this partial η² comes from SPSS/jamovi output of a repeated-measures ANOVA, set the effect size specification to <b>As in SPSS</b>." else "")))
+    e <- eta_of(v$d_f)
+    list(value = e, set = set, show = show_es("η²", e, "η² = f²/(1 + f²)"))
   })
 det_F <- function(set_df = NULL) det("F", "F statistic: F(df₁, df₂)",
   list(num("d_F", "F", 4.56, "The F value of the effect, e.g. 'F(2, 87) = 4.56'.", 0, step = 0.01),
@@ -93,15 +101,15 @@ det_F <- function(set_df = NULL) det("F", "F statistic: F(df₁, df₂)",
        num("d_df2", "df₂ (denominator / error)", 87, "The second number in F(df₁, df₂).", 1, step = 1)),
   function(v) {
     f <- es_f(F = v$d_F, df1 = v$d_df1, df2 = v$d_df2)
-    list(value = f, set = if (!is.null(set_df)) set_df(v),
-         show = show_es("f", f, sprintf("ηp² = F·df₁/(F·df₁ + df₂) = %s; f = √(F·df₁/df₂)", r4(attr(f, "eta2")))))
+    list(value = attr(f, "eta2"), set = if (!is.null(set_df)) set_df(v),
+         show = show_es("ηp²", attr(f, "eta2"), sprintf("ηp² = F·df₁/(F·df₁ + df₂); Cohen's f = %s", r4(f))))
   })
 det_var <- function() det("var", "From variances (G*Power: From variances)",
   list(num("d_ve", "Variance explained by the effect, σ²ₘ (or SS of the effect)", 0.85546, "G*Power's 'Variance explained by special effect': the variance of the group means for the effect, or simply the effect's sum of squares from an ANOVA table.", 0, step = 0.01),
        num("d_err", "Error (within-group) variance, σ² (or SS error)", 1.71296, "G*Power's 'Error variance' / 'Variance within groups': the common within-group variance (MSE), or the error (residual) sum of squares when you used SS above.", 0, step = 0.01)),
   function(v) {
     f <- es_f(var_effect = v$d_ve, var_error = v$d_err)
-    list(value = f, show = show_es("f", f, sprintf("f = √(σ²ₘ/σ²) ; partial η² = %s", r4(attr(f, "eta2")))))
+    list(value = attr(f, "eta2"), show = show_es("ηp²", attr(f, "eta2"), sprintf("ηp² = σ²ₘ/(σ²ₘ + σ²); Cohen's f = %s", r4(f))))
   },
   help = "In an ANOVA table, the ratio SS<sub>effect</sub>/SS<sub>error</sub> equals σ²ₘ/σ², so you can type the two sums of squares (e.g. from SPSS 'Tests of Between-Subjects Effects': the effect row and the Error row).")
 det_means <- function(set_groups = TRUE) det("means", "Group means and SDs (G*Power: Effect size from means)",
@@ -114,8 +122,8 @@ det_means <- function(set_groups = TRUE) det("means", "Group means and SDs (G*Po
     sdv <- if (nz(v$d_sd)) v$d_sd else if (ncol(m) >= 2) m[, 2] else stop("Give the SDs in the table or a common SD.", call. = FALSE)
     n <- if (ncol(m) >= 3) m[, 3] else NULL
     f <- es_f(means = means, sd = sdv, n = n)
-    list(value = f, set = if (set_groups) list(groups = length(means)),
-         show = show_es("f", f, sprintf("%d groups; f = SD of the means ÷ within-group SD; partial η² = %s", length(means), r4(attr(f, "eta2")))))
+    list(value = attr(f, "eta2"), set = if (set_groups) list(groups = length(means)),
+         show = show_es("η²", attr(f, "eta2"), sprintf("%d groups; Cohen's f = SD of the means ÷ within-group SD = %s; η² = f²/(1 + f²)", length(means), r4(f))))
   })
 
 # Calculators -------------------------------------------------------------------
@@ -189,22 +197,22 @@ specs <- list(
     aka = "Multiple regression, multiple linear regression, simple linear regression, OLS regression, 'the model explained X% of the variance', the overall (omnibus) F test of the model.",
     when = "Use to test whether a set of predictors together explains variance in a continuous outcome, H₀: R² = 0. To test one predictor or a block of predictors added in a later step, use <b>Hierarchical regression / single predictor (ΔR²)</b>.",
     inputs = list(
-      num("f2", "Effect size, Cohen's f² (from R² of previous studies)", 0.15,
-          "f² = R²/(1 − R²). Small .02, medium .15, large .35 (Cohen, 1988). An R² of .13 corresponds to f² = .15. Use <b>Determine ⇒</b> to convert a reported R², adjusted R², overall F test or a correlation table. <br><i>G*Power field: Effect size f²</i>", 0, NA, 0.01),
+      num("R2", "Effect size, R² of the model (multiple R²)", 0.13,
+          "The share of the outcome's variance explained by all predictors together, from previous studies (R² or, less inflated, adjusted R²). Small .02, medium .13, large .26 (Cohen, 1988); .13 corresponds to G*Power's default f² = .15. Use <b>Determine ⇒</b> for an overall F test, a correlation table or Cohen's f². <br><i>G*Power field: Effect size f² = R²/(1 − R²)</i>", 0, 0.99, 0.01),
       inp_alpha(), inp_power(),
       num("predictors", "Number of predictors, k", 5,
           "Count every term in the final model: predictors, control variables/covariates, each dummy variable of a categorical predictor (a 3-category variable = 2 dummies) and each interaction term. <br><i>G*Power field: Number of predictors</i>", 1, step = 1)),
-    es_id = "f2", es_type = "f2", es_step = 0.01, es_max = 0.6,
-    calc = function(v) ss_regression(f2 = v$f2, predictors = v$predictors, alpha = v$alpha, power = v$power),
+    es_id = "R2", es_type = "R2", es_step = 0.01, es_max = 0.5,
+    calc = function(v) ss_regression(f2 = ratio_of(v$R2, "R²"), predictors = v$predictors, alpha = v$alpha, power = v$power),
     determine = list(
-      det("R2", "R² or adjusted R² of the model (G*Power: Direct)",
-          list(num("d_R2", "R² (or adjusted R²)", 0.13, "e.g. 'R² = .25, adjusted R² = .23'. Adjusted R² is less inflated, so it is the safer choice.", 0, 0.99, 0.01)),
-          function(v) { f <- es_f2(R2 = v$d_R2); list(value = f, show = show_es("f²", f, "f² = R²/(1 − R²)")) }),
+      det("f2", "Cohen's f²",
+          list(num("d_f2", "Cohen's f²", 0.15, "If a study or a G*Power protocol reports f².", 0, NA, 0.01)),
+          function(v) { r <- v$d_f2 / (1 + v$d_f2); list(value = r, show = show_es("R²", r, "R² = f²/(1 + f²)")) }),
       det("F", "Overall model F test: F(df₁, df₂)",
           list(num("d_F", "F", 16.2, "The model F, e.g. 'F(4, 195) = 16.20, p < .001'.", 0, step = 0.01),
                num("d_df1", "df₁ (number of predictors)", 4, "First number in F(df₁, df₂).", 1, step = 1),
                num("d_df2", "df₂ (N − k − 1)", 195, "Second number in F(df₁, df₂).", 1, step = 1)),
-          function(v) { f <- es_f2(F = v$d_F, df1 = v$d_df1, df2 = v$d_df2); list(value = f, show = show_es("f²", f, sprintf("f² = F·df₁/df₂; R² = %s", r4(attr(f, "R2"))))) }),
+          function(v) { f <- es_f2(F = v$d_F, df1 = v$d_df1, df2 = v$d_df2); list(value = attr(f, "R2"), show = show_es("R²", attr(f, "R2"), sprintf("R² = F·df₁/(F·df₁ + df₂); Cohen's f² = %s", r4(f)))) }),
       det("cor", "Correlation table (G*Power: From predictor correlations)",
           list(area("d_ryx", "Correlations of each predictor with the outcome, r(Y, Xᵢ)", "0.30, 0.25, 0.20",
                     "Separated by commas or spaces, in the same order as the matrix below.", 2),
@@ -215,21 +223,21 @@ specs <- list(
             rxx <- parse_table(v$d_rxx, square = TRUE)
             if (nrow(rxx) != length(ryx) || ncol(rxx) != length(ryx)) stop("The matrix must have one row and column per predictor.", call. = FALSE)
             f <- es_f2(r_yx = ryx, R_xx = rxx)
-            list(value = f, set = list(predictors = length(ryx)),
-                 show = show_es("f²", f, sprintf("R² = r′R⁻¹r = %s with %d predictors (also sent to the main window)", r4(attr(f, "R2")), length(ryx))))
+            list(value = attr(f, "R2"), set = list(predictors = length(ryx)),
+                 show = show_es("R²", attr(f, "R2"), sprintf("R² = r′R⁻¹r with %d predictors (also sent to the main window); Cohen's f² = %s", length(ryx), r4(f))))
           })),
     guide = guide(
       called = "Multiple (linear) regression, simple linear regression, standard or simultaneous regression, OLS regression; 'the predictors explained 25% of the variance'.",
       look = c(paste(ex("R² = .25"), "and", ex("adjusted R² = .23"), "for the whole model."),
                paste("The overall test", ex("F(4, 195) = 16.20, p < .001"), "— 4 = number of predictors, 195 = N − k − 1."),
-               paste(ex("f² = .33"), "if the authors report Cohen's f² directly."),
+               paste(ex("f² = .33"), "if the authors report Cohen's f² instead (Determine ⇒)."),
                "A correlation table of the predictors and the outcome (Determine ⇒ From predictor correlations).",
                paste("Coefficients such as", ex("β = .31"), "or", ex("B = 0.42, SE = 0.10"), "describe single predictors; they are not the model effect size.")),
-      map = list(c("Effect size f²", "R² (preferably adjusted R²) of a model with similar predictors → f² = R²/(1 − R²)."),
+      map = list(c("Effect size R²", "R² (preferably adjusted R²) of a model with similar predictors."),
                  c("Number of predictors", "All terms of <i>your</i> planned model, including covariates, dummies and interactions."),
                  c("α and power", ".05 and .80.")),
       missing = c("Use Determine ⇒ with the overall F test or with a correlation table.",
-                  "Benchmarks: f² = .02 small, .15 medium, .35 large (Cohen, 1988).",
+                  "Benchmarks: R² = .02 small, .13 medium, .26 large (Cohen, 1988).",
                   "Rules of thumb such as N ≥ 50 + 8k (Green, 1991) are on the <b>Rules of thumb</b> page; report the larger N."))
   ),
 
@@ -592,22 +600,21 @@ specs <- list(
     aka = "One-way ANOVA, single-factor between-subjects ANOVA, 'F test comparing the k groups'; nonparametric: Kruskal–Wallis test (a common approximation divides this N by 0.864).",
     when = "Use to test whether the means of k independent groups differ, H₀: μ₁ = μ₂ = … = μₖ. G*Power assumes equal group sizes, so N is a multiple of k.",
     inputs = list(
-      num("f", "Effect size, Cohen's f", 0.25,
-          "f = SD of the group means ÷ the common within-group SD. Small 0.10, medium 0.25, large 0.40 (Cohen, 1988). From η² or partial η²: f = √[η²/(1 − η²)] (Determine ⇒). <br><i>G*Power field: Effect size f</i>", 0, NA, 0.05),
+      inp_eta2("Effect size, η² (eta-squared)"),
       inp_alpha(), inp_power(),
       num("groups", "Number of groups, k", 5, "Number of groups compared (levels of the factor). <br><i>G*Power field: Number of groups</i>", 2, step = 1)),
-    es_id = "f", es_type = "f", es_step = 0.05, es_max = 1.25,
-    calc = function(v) ss_anova_oneway(f = v$f, groups = v$groups, alpha = v$alpha, power = v$power),
-    determine = list(det_means(), det_eta2(), det_F(function(v) list(groups = v$d_df1 + 1)), det_var()),
+    es_id = "eta2", es_type = "eta2", es_step = 0.001, es_max = 0.6,
+    calc = function(v) ss_anova_oneway(f = sqrt(ratio_of(v$eta2, "η²")), groups = v$groups, alpha = v$alpha, power = v$power),
+    determine = list(det_means(), det_F(function(v) list(groups = v$d_df1 + 1)), det_var(), det_f()),
     guide = guide(
       called = "One-way ANOVA, analysis of variance comparing groups, between-subjects ANOVA; Kruskal–Wallis test (nonparametric).",
       look = c(paste(ex("F(2, 87) = 4.56, p = .013, η² = .095"), "— or", ex("ηp² = .10"), ",", ex("partial η² = .10"), ",", ex("ω² = .07"), "."),
                "A table of group means and SDs ('Table 2. Descriptive statistics by group').",
                "The ANOVA table: between-groups and within-groups (error) sums of squares."),
-      map = list(c("Effect size f", "From η² (in a one-way ANOVA η² = partial η²) or from the group means and SDs."),
+      map = list(c("Effect size η²", "η² as reported (in a one-way ANOVA η² = partial η²), or from F or the group means and SDs (Determine ⇒)."),
                  c("Number of groups", "Your planned number of groups.")),
-      missing = c("Sample η² overestimates the population value; ω² or a slightly smaller f is a safer choice.",
-                  "Benchmarks: f = 0.10 small, 0.25 medium, 0.40 large (Cohen, 1988)."))
+      missing = c("Sample η² overestimates the population value; ω² or a slightly smaller η² is a safer choice.",
+                  "Benchmarks: η² = .01 small, .06 medium, .14 large (Cohen, 1988)."))
   ),
 
   # 11 --------------------------------------------------------------------------
@@ -618,18 +625,18 @@ specs <- list(
     aka = "Two-way ANOVA, three-way ANOVA, 2 × 2 (or 2 × 3) factorial ANOVA, between-subjects factorial design, 'main effect of A', 'A × B interaction'; ANCOVA when covariates are adjusted for; planned contrasts.",
     when = "Use to power one effect of a factorial design (a main effect or an interaction), or an ANCOVA. Compute each effect of interest separately and keep the largest N (add each to the study plan).",
     inputs = list(
-      num("f", "Effect size, Cohen's f (of the effect tested)", 0.25, "Cohen's f of the main effect or interaction you power: small 0.10, medium 0.25, large 0.40. From partial η² with Determine ⇒. <br><i>G*Power field: Effect size f</i>", 0, NA, 0.05),
+      inp_eta2("Effect size, partial η² (of the effect tested)"),
       inp_alpha(), inp_power(),
       num("df_num", "Numerator df of the effect", 1,
           "Degrees of freedom of the effect tested. Main effect of a factor with a levels: <b>a − 1</b>. Interaction A × B: <b>(a − 1)(b − 1)</b>; A × B × C: (a − 1)(b − 1)(c − 1). A planned contrast: 1. Example, 2 × 3 design: A has 1 df, B 2 df, A × B 2 df. The design helper in Determine ⇒ computes it. <br><i>G*Power field: Numerator df</i>", 1, step = 1),
       num("groups", "Number of groups (cells)", 4, "Total number of cells = a × b (× c). A 2 × 2 design has 4 groups, a 2 × 3 design 6. <br><i>G*Power field: Number of groups</i>", 1, step = 1),
       num("covariates", "Number of covariates (ANCOVA)", 0, "0 for ANOVA. For an ANCOVA, the number of continuous covariates adjusted for; each uses one error df. <br><i>G*Power (ANCOVA) field: Number of covariates</i>", 0, step = 1),
       txt("effect", "Effect being tested (for the manuscript text)", "", "Optional, e.g. 'the A × B interaction' or 'the main effect of teaching method'.", placeholder = "e.g. the A × B interaction")),
-    es_id = "f", es_type = "f", es_step = 0.05, es_max = 1.25,
-    calc = function(v) ss_anova_factorial(f = v$f, df_num = v$df_num, groups = v$groups, covariates = v$covariates,
+    es_id = "eta2", es_type = "eta2", es_step = 0.001, es_max = 0.6,
+    calc = function(v) ss_anova_factorial(f = sqrt(ratio_of(v$eta2, "Partial η²")), df_num = v$df_num, groups = v$groups, covariates = v$covariates,
                                           alpha = v$alpha, power = v$power, effect = v$effect),
     determine = list(
-      det_eta2(), det_F(function(v) list(df_num = v$d_df1)), det_var(),
+      det_F(function(v) list(df_num = v$d_df1)), det_var(), det_f(),
       det("design", "Design helper: numerator df and number of groups from factor levels",
           list(num("d_a", "Levels of factor A", 2, NULL, 2, step = 1), num("d_b", "Levels of factor B (1 if none)", 3, NULL, 1, step = 1),
                num("d_c", "Levels of factor C (1 if none)", 1, NULL, 1, step = 1),
@@ -650,12 +657,12 @@ specs <- list(
       look = c(paste("One F per effect:", ex("F(1, 96) = 6.20, p = .015, ηp² = .061"), "for A, B and A × B."),
                "SPSS 'Tests of Between-Subjects Effects': columns Type III Sum of Squares, df, Mean Square, F, Sig., Partial Eta Squared; the Error row gives the error variance.",
                "Cell means and SDs for each combination of the factors."),
-      map = list(c("Effect size f", "partial η² of the same effect in a similar design → f = √[ηp²/(1 − ηp²)]."),
+      map = list(c("Effect size partial η²", "partial η² of the same effect in a similar design, or from its F (Determine ⇒)."),
                  c("Numerator df", "a − 1 for a main effect; (a − 1)(b − 1) for an interaction."),
                  c("Number of groups", "a × b (× c) cells."),
                  c("Variance explained / error variance (Determine)", "SS of the effect and SS error from the ANOVA table (their ratio is what matters).")),
-      missing = c("Interactions are usually smaller than main effects; powering the interaction (often f = 0.10–0.20) is the cautious choice.",
-                  "G*Power does not round N to a multiple of the number of groups here; round up yourself for equal cell sizes."))
+      missing = c("Interactions are usually smaller than main effects; powering the interaction (often partial η² = .01–.04) is the cautious choice.",
+                  "G*Power does not round N to a multiple of the number of groups here; the <b>Study plan</b> rounds the final N up to equal cell sizes."))
   ),
 
   # 12-14 -----------------------------------------------------------------------
@@ -664,10 +671,10 @@ specs <- list(
 
 rm_spec <- function(effect, id, nav, title, gpower, aka, when, groups) {
   inputs <- list(
-    sel("es_spec", "Effect size specification", c("As in G*Power 3.0 (default)" = "gpower",
-                                                   "As in SPSS (from partial η²)" = "spss"), "gpower",
-        "<b>G*Power default</b>: f = SD of the means ÷ SD of the scores, so the correlation among measures is entered separately. <b>As in SPSS</b>: use when f comes from a partial η² reported in a repeated-measures ANOVA (SPSS, jamovi, JASP); that ηp² already contains the correlation, so ρ is not used (Lakens, 2013). <br><i>G*Power: Options › Effect size specification</i>"),
-    num("f", "Effect size, Cohen's f", 0.25, "Small 0.10, medium 0.25, large 0.40 (Cohen, 1988). From partial η²: f = √[ηp²/(1 − ηp²)] (Determine ⇒). <br><i>G*Power field: Effect size f</i>", 0, NA, 0.05),
+    sel("es_spec", "Effect size specification", c("As in SPSS: partial η² as articles report it" = "spss",
+                                                   "As in G*Power 3.0 (correlation entered separately)" = "gpower"), "spss",
+        "<b>As in SPSS</b>: use for a partial η² reported in a repeated-measures ANOVA (SPSS, jamovi, JASP); it already contains the correlation among the measures, so ρ is not used (Lakens, 2013). <b>As in G*Power 3.0</b> (G*Power's own default): the effect is defined from the means and the SD of the scores, f = SD of the means ÷ SD of the scores and η² = f²/(1 + f²), with the correlation entered separately. Entering an SPSS partial η² there understates N. <br><i>G*Power: Options › Effect size specification</i>"),
+    inp_eta2("Effect size, partial η²"),
     inp_alpha(), inp_power(),
     num("groups", "Number of groups, k", groups, "Number of independent groups (between-subjects levels). 1 for a design where everyone receives every condition. <br><i>G*Power field: Number of groups</i>", if (effect == "within") 1 else 2, step = 1),
     num("measurements", "Number of measurements, m", 2, "Number of repeated measurements per participant (time points or conditions). <br><i>G*Power field: Number of measurements</i>", 2, step = 1),
@@ -680,12 +687,12 @@ rm_spec <- function(effect, id, nav, title, gpower, aka, when, groups) {
     interaction = "One line per group, one column per measurement: the cell means. Plus the common SD of the scores.")
   list(
     id = id, menu = AN, nav = nav, title = title, gpower = gpower, aka = aka, when = when,
-    inputs = inputs, es_id = "f", es_type = "f", es_step = 0.05, es_max = 1.25,
-    calc = function(v) ss_anova_rm(f = v$f, groups = v$groups, measurements = v$measurements, rho = v$rho,
+    inputs = inputs, es_id = "eta2", es_type = "eta2", es_step = 0.001, es_max = 0.6,
+    calc = function(v) ss_anova_rm(f = sqrt(ratio_of(v$eta2, "Partial η²")), groups = v$groups, measurements = v$measurements, rho = v$rho,
                                    epsilon = if (effect == "between") 1 else v$epsilon, effect = effect,
                                    es_spec = v$es_spec, alpha = v$alpha, power = v$power),
     determine = list(
-      det_eta2(spss_note = TRUE), det_F(),
+      det_F(function(v) list(es_spec = "spss")), det_f(list(es_spec = "gpower")),
       det("means", "Means and SD (G*Power 3.0 definition)",
           list(area("d_means", "Means", switch(effect, within = "10, 12, 13", between = "10, 12", interaction = "10, 12, 13\n10, 10.5, 11"), mean_help, 3),
                num("d_sd", "Common SD of the scores", 5, "SD within each measurement (pooled).", 0, step = 0.1)),
@@ -701,8 +708,8 @@ rm_spec <- function(effect, id, nav, title, gpower, aka, when, groups) {
             }
             set <- switch(effect, within = list(measurements = length(m)), between = list(groups = length(m)),
                           interaction = list(groups = nrow(m), measurements = ncol(m)))
-            list(value = f, set = c(set, list(es_spec = "gpower")),
-                 show = show_es("f", f, "f = SD of the (interaction-residual) means ÷ SD of the scores; specification set to G*Power 3.0"))
+            list(value = eta_of(f), set = c(set, list(es_spec = "gpower")),
+                 show = show_es("η²", eta_of(f), sprintf("Cohen's f = SD of the (interaction-residual) means ÷ SD of the scores = %s; η² = f²/(1 + f²); specification set to G*Power 3.0", r4(f))))
           }),
       det("spss", "Convert an SPSS partial η² to G*Power's f (Lakens, 2013)",
           list(num("d_eta2", "Partial η² reported by SPSS", 0.15, NULL, 0, 0.99, 0.01),
@@ -712,8 +719,8 @@ rm_spec <- function(effect, id, nav, title, gpower, aka, when, groups) {
           function(v) {
             f2s <- v$d_eta2 / (1 - v$d_eta2)
             f2 <- f2s * (v$d_N - v$d_k) / v$d_N * (v$d_m - 1) / v$d_m * (1 - v$d_rho)
-            list(value = sqrt(f2), set = list(es_spec = "gpower"),
-                 show = show_es("f", sqrt(f2), "f²(G*Power) = f²(SPSS) × (N − k)/N × (m − 1)/m × (1 − ρ) (Erdfelder, in Lakens, 2013); specification set to G*Power 3.0"))
+            list(value = f2 / (1 + f2), set = list(es_spec = "gpower"),
+                 show = show_es("η²", f2 / (1 + f2), sprintf("f²(G*Power) = f²(SPSS) × (N − k)/N × (m − 1)/m × (1 − ρ) (Erdfelder, in Lakens, 2013) = %s; η² = f²/(1 + f²); specification set to G*Power 3.0", r4(f2))))
           }),
       det("rho", "Estimate the correlation among measures from a paired t",
           list(num("d_m1", "Mean at time 1", 10, NULL, step = 0.1), num("d_m2", "Mean at time 2", 12, NULL, step = 0.1),
@@ -724,7 +731,7 @@ rm_spec <- function(effect, id, nav, title, gpower, aka, when, groups) {
             r <- (v$d_sd1^2 + v$d_sd2^2 - sdd^2) / (2 * v$d_sd1 * v$d_sd2)
             if (r <= -1 || r >= 1) stop("These values imply an impossible correlation; check them.", call. = FALSE)
             list(value = NULL, set = list(rho = round(r, 3)),
-                 show = sprintf("<div class='ss-det-val'>ρ = <b>%s</b></div><div class='small'>r = (SD₁² + SD₂² − SD²diff)/(2·SD₁·SD₂), SD of differences = %s. Only the correlation is sent; f is unchanged.</div>", r4(r), r4(sdd)))
+                 show = sprintf("<div class='ss-det-val'>ρ = <b>%s</b></div><div class='small'>r = (SD₁² + SD₂² − SD²diff)/(2·SD₁·SD₂), SD of differences = %s. Only the correlation is sent (the G*Power 3.0 specification uses it); η² is unchanged.</div>", r4(r), r4(sdd)))
           })),
     guide = guide(
       called = aka,
@@ -732,12 +739,12 @@ rm_spec <- function(effect, id, nav, title, gpower, aka, when, groups) {
                      ex("F(1.56, 45.2) = 5.30, ε = .78 (Greenhouse–Geisser)"), "."),
                "'Mauchly's test of sphericity' and the Greenhouse–Geisser or Huynh–Feldt ε.",
                "Means and SDs at each time point (by group); correlations between time points (rarely given)."),
-      map = list(c("Effect size f", "partial η² of the same effect → f; or means and SD (Determine ⇒)."),
+      map = list(c("Effect size partial η²", "partial η² of the same effect, or from its F or the means and SD (Determine ⇒)."),
                  c("Number of groups", "Between-subjects groups (1 if none)."),
                  c("Number of measurements", "Time points or conditions per participant."),
                  c("Corr among rep measures", "Correlation between repeated measurements (0.5 if unknown; state it)."),
                  c("Nonsphericity correction ε", "1, or a Greenhouse–Geisser ε from a similar study.")),
-      missing = c("<b>SPSS partial η² and G*Power's f are not the same for repeated measures.</b> SPSS's ηp² already includes the correlation among measures. Either choose <b>As in SPSS</b>, or convert it with Determine ⇒ (Lakens, 2013). Plugging an SPSS ηp² into the default option with ρ = .5 overstates the effect and understates N.",
+      missing = c("<b>SPSS partial η² and G*Power's effect size are not the same for repeated measures.</b> SPSS's ηp² already includes the correlation among measures. Keep <b>As in SPSS</b> (the default here), or convert it with Determine ⇒ (Lakens, 2013). Plugging an SPSS ηp² into the G*Power 3.0 option with ρ = .5 overstates the effect and understates N.",
                   "As in G*Power, groups are of equal size, so N is a multiple of the number of groups.")))
 }
 specs$rm_within <- rm_spec("within", "rm_within", "Repeated-measures ANOVA (within-subjects)",
@@ -1127,9 +1134,9 @@ disp <- function(tex) div(class = "ss-math", HTML(paste0("$$", tex, "$$")))
 guide_page <- tagList(
   h2("Guide"),
   h4("Defaults"),
-  p("Two-tailed tests, α = .05 and power (1 − β) = .80. All other defaults follow G*Power 3.1 (for example f = 0.25, f² = 0.15, w = 0.3, d = 0.5, ρ = 0.3), except that the logistic-regression predictor is binary (Binomial) by default because that is the usual case. As in G*Power, one-way and repeated-measures ANOVA assume equal group sizes, so N is a multiple of the number of groups, and unequal two-group designs round each group up after finding the smallest total N for the allocation ratio."),
+  p("Two-tailed tests, α = .05 and power (1 − β) = .80. ANOVA effects are entered as η² or partial η² (default .0588, i.e. f = 0.25) and linear regression as R² (default .13), as articles report them. Other defaults follow G*Power 3.1 (for example f² = 0.15, w = 0.3, d = 0.5, ρ = 0.3), except that the logistic-regression predictor is binary (Binomial) by default because that is the usual case, and repeated-measures ANOVA reads partial η² as in SPSS. As in G*Power, one-way and repeated-measures ANOVA assume equal group sizes, so N is a multiple of the number of groups, and unequal two-group designs round each group up after finding the smallest total N for the allocation ratio."),
   h4("Effect size benchmarks"),
-  p("Labels in the app: a value within 1% of a benchmark takes its name; a value between two benchmarks is reported as, e.g., 'small-to-medium' or 'medium-to-large'. Benchmarks are rough conventions: prefer effect sizes from studies like yours, and field-specific empirical guidelines where available (e.g. Gignac & Szodorai, 2016; Lovakov & Agadullina, 2021)."),
+  p("Labels in the app: a value within 1% of a benchmark (2.5% for η² and R², whose benchmarks are rounded) takes its name; a value between two benchmarks is reported as, e.g., 'small-to-medium' or 'medium-to-large'. Benchmarks are rough conventions: prefer effect sizes from studies like yours, and field-specific empirical guidelines where available (e.g. Gignac & Szodorai, 2016; Lovakov & Agadullina, 2021)."),
   simple_table(c("Index", "Very small", "Small", "Medium", "Large", "Very large", "Huge", "Source"),
                lapply(seq_len(nrow(bench_tab)), function(i) unlist(bench_tab[i, ]))),
   h4("Symbols you will meet in articles"),
@@ -1312,14 +1319,118 @@ function ssWordHtml(el) {
   });
   return clone.innerHTML;
 }
+/* Google Docs keeps pictures and sub/superscript formatting but no equations: each displayed formula
+   becomes a PNG of the browser's own MathML rendering; inline symbols and Unicode scripts become text. */
+function ssMathPng(mml) {
+  return new Promise(function (resolve, reject) {
+    var box = document.createElement('div'), hold = document.createElement('div');
+    box.style.cssText = 'display:inline-block;padding:3px;font-size:16px;color:#000;background:#fff;white-space:nowrap';
+    box.innerHTML = mml;
+    hold.style.cssText = 'position:absolute;left:-9999px;top:0;width:3000px';
+    hold.appendChild(box); document.body.appendChild(hold);
+    var r = box.getBoundingClientRect(), w = Math.ceil(r.width) + 4, h = Math.ceil(r.height) + 4;
+    var xml = new XMLSerializer().serializeToString(box);
+    document.body.removeChild(hold);
+    var img = new Image();
+    img.onload = function () {
+      try {
+        var c = document.createElement('canvas'); c.width = 3 * w; c.height = 3 * h;
+        var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+        g.drawImage(img, 0, 0, c.width, c.height);
+        resolve({src: c.toDataURL('image/png'), w: w, h: h});
+      } catch (e) { reject(e); }
+    };
+    img.onerror = reject;
+    var q = String.fromCharCode(34);
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
+      '<svg xmlns=' + q + 'http://www.w3.org/2000/svg' + q + ' width=' + q + 3 * w + q + ' height=' + q + 3 * h + q +
+      ' viewBox=' + q + '0 0 ' + w + ' ' + h + q + '><foreignObject width=' + q + w + q + ' height=' + q + h + q + '>' +
+      xml + '</foreignObject></svg>');
+  });
+}
+function ssMmlText(n) {
+  var k = Array.prototype.slice.call(n.children), t = n.localName;
+  if (!k.length) {
+    var s = n.textContent.trim().replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    return t === 'mi' && s.length === 1 ? '<i>' + s + '</i>' : t === 'mspace' ? ' ' : s;
+  }
+  var p = k.map(ssMmlText);
+  if (t === 'msub') return p[0] + '<sub>' + p[1] + '</sub>';
+  if (t === 'msup') return p[0] + '<sup>' + p[1] + '</sup>';
+  if (t === 'msubsup') return p[0] + '<sub>' + p[1] + '</sub><sup>' + p[2] + '</sup>';
+  if (t === 'mover') return p[0] + (k[1].textContent.trim() === '^' ? '̂' : '̄');
+  if (t === 'mfrac') return p[0] + '/' + p[1];
+  return p.join('');
+}
+function ssScripts(root) {
+  var low = '₀₁₂₃₄₅₆₇₈₉₋ₕᵢₛ', high = '⁰¹²³⁴⁵⁶⁷⁸⁹⁻', lowTo = '0123456789−his', highTo = '0123456789−';
+  var rx = new RegExp('([' + low + ']+|[' + high + ']+)');
+  var walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), nodes = [], n;
+  while ((n = walk.nextNode())) nodes.push(n);
+  nodes.forEach(function (node) {
+    var parts = node.nodeValue.split(rx);
+    if (parts.length < 2) return;
+    var frag = document.createDocumentFragment();
+    parts.forEach(function (s, i) {
+      if (i % 2 === 0) return frag.appendChild(document.createTextNode(s));
+      var sb = low.indexOf(s[0]) > -1, from = sb ? low : high, to = sb ? lowTo : highTo;
+      var el = document.createElement(sb ? 'sub' : 'sup');
+      el.textContent = s.split('').map(function (c) { return to[from.indexOf(c)]; }).join('');
+      frag.appendChild(el);
+    });
+    node.parentNode.replaceChild(frag, node);
+  });
+}
+function ssDocsBuild(view) {
+  if (view.ssDocs) return Promise.resolve(view.ssDocs);
+  var box = document.createElement('div');
+  box.innerHTML = ssWordHtml(view);
+  var wanted = view.querySelectorAll('script[type^=math]').length;
+  if (box.querySelectorAll('math').length < wanted || (!wanted && view.querySelector('.ms-math, .ms-sym')))
+    return Promise.reject(new Error('formulas not typeset'));
+  ssScripts(box);
+  var jobs = [];
+  Array.prototype.forEach.call(box.querySelectorAll('math'), function (m) {
+    var holder = m.parentNode;
+    if (!m.closest('.ms-math')) {
+      var s = document.createElement('span'); s.innerHTML = ssMmlText(m); holder.replaceChild(s, m); return;
+    }
+    jobs.push(ssMathPng(m.outerHTML).then(function (png) {
+      var img = document.createElement('img');
+      img.src = png.src; img.width = png.w; img.height = png.h; img.alt = 'formula';
+      holder.replaceChild(img, m);
+    }));
+  });
+  return Promise.all(jobs).then(function () { return (view.ssDocs = box.innerHTML); },
+                                function (e) { view.ssBroken = true; throw e; });
+}
+/* The pictures are made as soon as a manuscript view is typeset: the copy itself must run inside the
+   click, because IDE viewers block copying after any wait. */
+function ssDocsPrepare() {
+  Array.prototype.forEach.call(document.querySelectorAll('.ss-ms-view'), function (v) {
+    if (v.ssDocs || v.ssBusy || v.ssBroken) return;
+    v.ssBusy = true;
+    var done = function () { v.ssBusy = false; };
+    ssDocsBuild(v).then(done, done);
+  });
+}
+$(function () {
+  var timer;
+  new MutationObserver(function () { clearTimeout(timer); timer = setTimeout(ssDocsPrepare, 250); })
+    .observe(document.body, {childList: true, subtree: true});
+});
 $(document).on('click', '.ss-copy', function () {
   var btn = this, d = btn.dataset, el = document.getElementById(d.target);
   if (!el) return;
   var plain = d.plain ? document.getElementById(d.plain) : null;
-  var html = d.kind === 'word' ? ssWordHtml(el) : d.kind === 'html' ? el.value : null;
   var text = plain ? plain.value : (el.value !== undefined ? el.value : el.innerText);
-  ssClip(html, text).then(function () { ssFlash(btn, 'Copied'); },
-                          function () { ssFlash(btn, 'Copy blocked by the browser'); });
+  function put(html, msg) {
+    ssClip(html, text).then(function () { ssFlash(btn, msg || 'Copied'); },
+                            function () { ssFlash(btn, 'Copy blocked by the browser'); });
+  }
+  if (d.kind !== 'docs') return put(d.kind === 'word' ? ssWordHtml(el) : null);
+  if (el.ssDocs) return put(el.ssDocs);
+  put(document.getElementById(d.target + '_docs').value, 'Copied (formulas as text)');
 });
 /* Determine pop-ups: moved to the document body so they sit above everything; the server closes them after a transfer. */
 $(document).on('show.bs.modal', '.ss-modal', function () { if (this.parentElement !== document.body) document.body.appendChild(this); });

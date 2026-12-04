@@ -22,7 +22,7 @@
 # plotmath expression for an effect-size symbol.
 .sym_expr <- function(s) {
   switch(s, "\u03c1" = quote(rho), "\u03c1\u209b" = quote(rho[s]), "\u03c4" = quote(tau),
-         "exp(\u03b2\u2081)" = quote(exp(beta[1])), "f\u00b2" = quote(f^2), dz = quote(d[z]),
+         "exp(\u03b2\u2081)" = quote(exp(beta[1])), "\u03b7\u00b2" = quote(eta^2), "partial \u03b7\u00b2" = quote(eta[p]^2), "R\u00b2" = quote(R^2), "f\u00b2" = quote(f^2), dz = quote(d[z]),
          "Cohen's q" = "q", .asc(s))
 }
 
@@ -353,7 +353,7 @@ plot.ssc_plan <- function(x, type = c("analyses", "steps", "strata"), restore = 
     labs <- .calc_labels(x)
     cols <- ifelse(seq_along(v) == x$governing, .pal[["s1"]], .pal[["bench"]])
     main <- "Required sample size by planned analysis"
-    sub <- "Highlighted: the largest requirement, which governs the study"
+    sub <- if (length(v) > 1) "Highlighted: the largest requirement, which governs the study"
   } else if (type == "steps") {
     v <- x$steps$n
     labs <- x$steps$step
@@ -364,7 +364,7 @@ plot.ssc_plan <- function(x, type = c("analyses", "steps", "strata"), restore = 
     a <- x$allocation
     v <- a$n
     labs <- a$stratum
-    cols <- ifelse(nzchar(a$note), .pal[["s2"]], .pal[["s1"]])
+    cols <- ifelse(grepl("minimum|census", a$note), .pal[["s2"]], .pal[["s1"]])
     main <- "Allocation by stratum"
     sub <- "Proportional allocation after all other adjustments"
   }
@@ -373,7 +373,7 @@ plot.ssc_plan <- function(x, type = c("analyses", "steps", "strata"), restore = 
   left <- max(8, 0.55 * width)
   # simplified: wraps on an average glyph width of 0.5 em, which fits the sans fonts of R's devices;
   # an unusually wide font could still overrun the right edge.
-  note <- if (type == "strata" && any(nzchar(x$allocation$note)))
+  note <- if (type == "strata" && any(grepl("minimum|census", x$allocation$note)))
     strwrap(paste("Note: orange bars are strata raised to the minimum per stratum, or sampled in full",
                   "(census) because the stratum has fewer members than its allocation."),
             floor((graphics::par("fin")[1] - 0.3) / (0.36 * graphics::par("ps") / 72)))

@@ -19,6 +19,9 @@
 #'   [ss_anova_factorial()]; repeated-measures and mixed ANOVA:
 #'   [ss_anova_rm()]
 #' * Chi-square tests (contingency tables, goodness of fit): [ss_chisq()]
+#' * McNemar test (paired proportions): [ss_mcnemar()]
+#' * Power at a given sample size and minimum detectable effect (post hoc and
+#'   sensitivity analyses): [ss_power()], [ss_sensitivity()]
 #'
 #' @section Precision-based and epidemiological formulas:
 #' [ss_proportion()], [ss_mean()], [ss_slovin()], [ss_krejcie_morgan()],

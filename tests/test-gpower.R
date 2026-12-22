@@ -26,6 +26,11 @@ stopifnot(ss_logistic(1.5, 0.5, power = 0.95, x_dist = "normal", method = "hsieh
 x <- ss_logistic(or = 4.950767, prob_h0 = 0.4635431, power = 0.90, tails = 1,
                  x_dist = "normal", x_par = c(-0.19705, 0.3688502))
 stopifnot(x$n == 117, near(x$power, 0.9001455, 1e-6))
+# without variance correction and with X parm pi = .8 (manual ch. 29); a published protocol
+# (AsPredicted #et85j: OR = 2.333333, Pr(Y = 1 | X = 1) H0 = .5) gives 190
+stopifnot(ss_logistic(prob_h0 = 0.05, prob_h1 = 0.10, power = 0.95, method = "demidenko")$n == 1498,
+          ss_logistic(prob_h0 = 0.05, prob_h1 = 0.10, power = 0.95, x_par = 0.8)$n == 2368,
+          ss_logistic(or = 2.333333, prob_h0 = 0.5)$n == 190)
 
 # Poisson regression (manual ch. 30)
 stopifnot(ss_poisson(1.3, 0.85, tails = 1, power = 0.95, x_dist = "binomial", method = "signorini")$n == 697,
@@ -53,6 +58,9 @@ x <- ss_anova_oneway(0.25, 10, power = 0.95)
 stopifnot(x$n == 390, near(x$power, 0.952363, 1e-6), ss_anova_oneway(0.25, 3)$n == 159)
 stopifnot(ss_anova_factorial(0.1, 8, 30, power = 0.95)$n == 2283,
           near(ss_anova_factorial(0.2450722, 4, 36)$power_fun(108), 0.475635, 1e-6))
+# "as in SPSS" (lambda = f^2 df2) is more conservative than "as in Cohen" (N = 8) for Lakens's
+# (2013) example: partial eta-squared .71, two measurements, power .95
+stopifnot(ss_anova_rm(sqrt(0.71 / 0.29), 1, 2, es_spec = "spss", power = 0.95)$n == 9)
 stopifnot(ss_anova_rm(0.10, 1, 4, 0.2, power = 0.99)$n == 472,
           ss_anova_rm(0.25, 1, 4, 0.5, power = 0.95)$n == 36,
           ss_anova_rm(0.22, 3, 3, 0.5)$n == 36,
@@ -61,6 +69,34 @@ stopifnot(ss_anova_rm(0.10, 1, 4, 0.2, power = 0.99)$n == 472,
 # Chi-square, precision formulas and epidemiology
 stopifnot(ss_chisq(0.3, 1)$n == 88, ss_proportion()$n == 385, ss_slovin(1000)$n == 286,
           ss_krejcie_morgan(1000)$n == 278, ss_diagnostic()$n == 692, ss_rare_event(0.001)$n == 2995)
+# Case-control and cohort studies, Kelsey / Fleiss / Fleiss with continuity correction (OpenEpi
+# documentation); with 2 controls per case the controls come from the unrounded number of cases
+g <- function(fun, ...) vapply(c("kelsey", "fleiss", "fleiss_cc"), function(m) fun(..., method = m)$groups, c(0, 0))
+stopifnot(g(ss_case_control, or = 2, p0 = 0.4)[1, ] == c(134, 133, 144),
+          g(ss_case_control, or = 1.87, p0 = 0.4, ratio = 2) == c(122, 244, 122, 243, 131, 262),
+          g(ss_cohort, p0 = 0.2, p1 = 0.4)[1, ] == c(83, 82, 91))
+
+# McNemar test (manual ch. 5: OR = .25, 40% discordant pairs). One-tailed, N = 50: the exact sum
+# gives .839357 (as the Exact package's enumeration; G*Power stops its sum early: .839343) and
+# actual alpha .032579. Two-tailed with alpha/2 in the minor tail: the manual's five values.
+# With 99% discordant pairs the power is saw-toothed: N = 74 is the first to reach .80, N = 76 falls below
+x <- ss_mcnemar(0.25, 0.4, tails = 1)
+stopifnot(near(ss_power(x, 50), 0.839357, 1e-6),
+          near(sampsizer:::.mcnemar(50, 0.25, 0.4, 0.05, 1, FALSE)$alpha, 0.032579, 1e-6),
+          all(abs(ss_power(ss_mcnemar(0.25, 0.4, balance = "minor"), c(50, 75, 100, 125, 150)) -
+                  c(0.798241, 0.930639, 0.980441, 0.994839, 0.998658)) < 1e-6),
+          near(ss_power(ss_mcnemar(0.25, 0.4), 50), 0.740153, 1e-6),
+          ss_mcnemar(0.5, 0.99)$n == 74, ss_power(ss_mcnemar(0.5, 0.99), 76) < 0.8)
+
+# Post hoc power and sensitivity invert the power function; the search finds the first effect
+# size that reaches the power even past the peak of a Wald test (logistic OR = 2000)
+x <- ss_ttest_ind(0.5)
+e <- ss_sensitivity(x, c(128, 200))
+a <- ss_logistic(or = 2000)
+stopifnot(near(ss_power(x, 128), 0.8014596, 1e-6), near(e[1], 0.4990692, 1e-6),
+          near(x$power_fun(200, e[2]), 0.80, 1e-8), ss_sensitivity(ss_case_control(or = 0.5), 300) < 1,
+          is.na(ss_sensitivity(ss_logistic(or = 0.6), 100)), ss_sensitivity(a, a$n) < 10,
+          near(a$power_fun(a$n, ss_sensitivity(a, a$n)), 0.80, 1e-8))
 
 # Effect sizes, interpretation, plan and allocation
 stopifnot(near(es_dz(m1 = 0, m2 = 0.4, sd1 = 1, sd2 = 1, r = 0.55), 0.421637, 1e-6),
@@ -100,10 +136,30 @@ stopifnot(a1$es$type == "eta2", near(a1$power_fun(a1$n, a1$es$value), a1$power),
 # ASCII only for every calculator, so the copy compiles with pdfLaTeX
 stopifnot(identical(sampsizer:::.tex_text("z\u2081\u208b\u03b1/\u2082, R\u00b2, 95% & n\u2081"),
                     "$z_{1-}\\alpha $/$_{2}$, $R^{2}$, 95\\% \\& $n_{1}$"))
-fns <- setdiff(ls("package:sampsizer", pattern = "^ss_"), c("ss_plan", "ss_formulas", "ss_references"))
+fns <- setdiff(ls("package:sampsizer", pattern = "^ss_"),
+               c("ss_plan", "ss_formulas", "ss_references", "ss_power", "ss_sensitivity"))
 tex <- c(vapply(fns, function(f) manuscript_text(do.call(f, list()), format = "latex"), ""),
          manuscript_text(p, format = "latex"),
          manuscript_text(ss_plan(ss_ttest_ind(0.5, test = "wilcoxon"), ss_correlation(0.3, method = "spearman"),
                                  ss_anova_rm(0.25, 2, 3, 0.5, effect = "interaction"), icc = 0.05, cluster_size = 20),
                          format = "latex"))
 stopifnot(length(fns) >= 20, !grepl("[^\n -~]", paste(tex, collapse = "")))
+
+# Every symbol a formula uses has a glossary entry
+calcs <- c(lapply(fns, function(f) do.call(f, list())),
+           list(ss_correlation(method = "kendall"), ss_correlation(0.65, 0.6), ss_regression(tested = 2),
+                ss_logistic(method = "hsieh"), ss_poisson(method = "signorini"), ss_ttest_ind(test = "wilcoxon"),
+                ss_anova_factorial(covariates = 2), ss_anova_rm(effect = "interaction"), ss_anova_rm(es_spec = "spss"),
+                ss_proportion(relative = TRUE, population = 500), ss_rule_of_thumb(type = "epv"),
+                ss_cohort(method = "kelsey"), ss_rare_event(0.01, population = 500)))
+keys <- c(unlist(lapply(calcs, `[[`, "symbols")),
+          unlist(lapply(ss_formulas(ss_plan(ss_anova_oneway(), icc = 0.05, cluster_size = 10, attrition = 0.1,
+                                            strata = c(A = 100, B = 50), min_stratum = 20))$blocks, `[[`, "symbols")))
+stopifnot(all(keys %in% names(sampsizer:::.sym)))
+
+# Invalid inputs stop with a message instead of returning nonsense
+err <- function(expr) inherits(tryCatch(expr, error = function(e) e), "error")
+stopifnot(err(ss_ttest_ind(d = -0.5)), err(ss_correlation(rho = 0.3, rho0 = 0.3)), err(ss_mcnemar(or = 1)),
+          err(ss_plan(ss_ttest_ind(), attrition = 1)), err(ss_plan(ss_ttest_ind(), labels = 1)),
+          err(es_or(p0 = 0, p1 = 0.2)), err(ss_power(ss_proportion(), 100)), err(ss_power(x, 10.5)),
+          err(allocate_strata(100, sizes = c(A = 10.5, B = 20))))

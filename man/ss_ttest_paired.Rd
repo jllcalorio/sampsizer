@@ -54,8 +54,8 @@ A.R.E. method. Power uses noncentral t with \eqn{\delta = d\sqrt{kN}} and
 \eqn{df = kN - 1}, computed with \code{\link[pwr:pwr.t.test]{pwr::pwr.t.test()}}.
 }
 \examples{
-ss_ttest_paired(dz = 0.5)                   # N = 34
-ss_ttest_one(d = 0.625, tails = 1, power = 0.95)   # N = 30
+ss_ttest_paired(dz = 0.5)
+ss_ttest_one(d = 0.625, tails = 1, power = 0.95)
 ss_ttest_paired(dz = 0.5, test = "wilcoxon", parent = "normal")
 }
 \references{

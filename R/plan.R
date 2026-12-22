@@ -30,6 +30,7 @@
   green1991 = "Green, S. B. (1991). How many subjects does it take to do a regression analysis? Multivariate Behavioral Research, 26(3), 499\u2013510. https://doi.org/10.1207/s15327906mbr2603_7",
   peduzzi1996 = "Peduzzi, P., Concato, J., Kemper, E., Holford, T. R., & Feinstein, A. R. (1996). A simulation study of the number of events per variable in logistic regression analysis. Journal of Clinical Epidemiology, 49(12), 1373\u20131379. https://doi.org/10.1016/S0895-4356(96)00236-3",
   buderer1996 = "Buderer, N. M. F. (1996). Statistical methodology: I. Incorporating the prevalence of disease into the sample size calculation for sensitivity and specificity. Academic Emergency Medicine, 3(9), 895\u2013900. https://doi.org/10.1111/j.1553-2712.1996.tb03538.x",
+  mcnemar1947 = "McNemar, Q. (1947). Note on the sampling error of the difference between correlated proportions or percentages. Psychometrika, 12(2), 153\u2013157. https://doi.org/10.1007/BF02295996",
   hajian2014 = "Hajian-Tilaki, K. (2014). Sample size estimation in diagnostic test studies of biomedical informatics. Journal of Biomedical Informatics, 48, 193\u2013204. https://doi.org/10.1016/j.jbi.2014.02.013",
   fleiss2003 = "Fleiss, J. L., Levin, B., & Paik, M. C. (2003). Statistical methods for rates and proportions (3rd ed.). John Wiley & Sons. https://doi.org/10.1002/0471445428",
   kelsey1996 = "Kelsey, J. L., Whittemore, A. S., Evans, A. S., & Thompson, W. D. (1996). Methods in observational epidemiology (2nd ed.). Oxford University Press.",
@@ -55,7 +56,7 @@
   yamane1967 = "Yamane,? \\(?1967", tejada2012 = "Tejada & Punzalan,? \\(?2012",
   krejcie1970 = "Krejcie (and|&) Morgan,? \\(?1970", green1991 = "Green('s)?,? \\(?1991",
   peduzzi1996 = "Peduzzi et al\\.,? \\(?1996", buderer1996 = "Buderer('s)?,? \\(?1996",
-  hajian2014 = "Hajian-Tilaki,? \\(?2014", fleiss2003 = "Fleiss et al\\.,? \\(?2003",
+  hajian2014 = "Hajian-Tilaki,? \\(?2014", mcnemar1947 = "McNemar,? \\(?1947", fleiss2003 = "Fleiss et al\\.,? \\(?2003",
   kelsey1996 = "Kelsey et al\\.,? \\(?1996", hanley1983 = "Hanley & Lippman-Hand,? \\(?1983",
   eypasch1995 = "Eypasch et al\\.,? \\(?1995", cannon1982 = "Cannon & Roe,? \\(?1982",
   kish1965 = "Kish,? \\(?1965", eldridge2006 = "Eldridge et al\\.,? \\(?2006",
@@ -120,15 +121,17 @@ ss_references <- function(keys = NULL) {
 allocate_strata <- function(n, sizes = NULL, props = NULL, min_n = NULL) {
   .chk(n, "n", 1, Inf)
   w <- if (!is.null(sizes)) sizes else props
-  if (is.null(w) || length(w) < 1 || any(!is.finite(w)) || any(w <= 0))
+  if (is.null(w) || !is.numeric(w) || length(w) < 1 || any(!is.finite(w)) || any(w <= 0))
     stop("Give positive stratum `sizes` or `props`.", call. = FALSE)
+  if (!is.null(sizes) && any(abs(sizes - round(sizes)) > 1e-9))
+    stop("`sizes` must be whole numbers (the population size of each stratum).", call. = FALSE)
   nm <- names(w)
   if (is.null(nm) || any(!nzchar(nm))) nm <- paste("Stratum", seq_along(w))
   share <- w / sum(w)
   prop_n <- n * share
   alloc <- ceiling(prop_n - 1e-9)
   note <- rep("", length(w))
-  if (!is.null(min_n) && !is.na(min_n)) {
+  if (.given(min_n)) {
     .chk(min_n, "min_n", 0, Inf)
     low <- alloc < min_n
     alloc[low] <- ceiling(min_n)
@@ -182,7 +185,8 @@ allocate_strata <- function(n, sizes = NULL, props = NULL, min_n = NULL) {
 #' @param min_stratum Optional minimum sample size per stratum.
 #' @param labels Optional character labels for the analyses (for example
 #'   hypothesis names) used in the manuscript text.
-#' @return An object of class `ssc_plan`.
+#' @return `ss_plan()`: an object of class `ssc_plan`. `print()` returns `x`
+#'   invisibly.
 #' @references
 #' Eldridge, S. M., Ashby, D., & Kerry, S. (2006). Sample size for cluster
 #' randomized trials: Effect of coefficient of variation of cluster size and
@@ -212,7 +216,12 @@ ss_plan <- function(..., icc = NULL, cluster_size = NULL, n_clusters = NULL, cv 
   if (length(calcs) == 1L && is.list(calcs[[1]]) && !inherits(calcs[[1]], "ssc")) calcs <- calcs[[1]]
   if (!length(calcs) || !all(vapply(calcs, inherits, TRUE, "ssc")))
     stop("Give one or more results of the ss_*() functions.", call. = FALSE)
-  if (!is.null(labels) && length(labels) != length(calcs)) stop("`labels` must match the number of calculations.", call. = FALSE)
+  if (!is.null(labels) && (!is.character(labels) || length(labels) != length(calcs)))
+    stop("`labels` must be a character vector with one label per calculation.", call. = FALSE)
+  # optional settings are checked before they are compared with zero below
+  if (.given(icc)) .chk(icc, "icc", 0, 1, hi_open = TRUE)
+  if (.given(attrition)) .chk(attrition, "attrition", 0, 1, hi_open = TRUE)
+  if (.given(min_stratum)) .chk(min_stratum, "min_stratum", 0, Inf)
   ns <- vapply(calcs, function(x) as.numeric(x$n), 0)
   gov <- which.max(ns)
   n <- ns[gov]
@@ -223,10 +232,9 @@ ss_plan <- function(..., icc = NULL, cluster_size = NULL, n_clusters = NULL, cv 
   ghist <- list(required = groups)
   adj <- function(g, f) if (is.null(g)) NULL else ceiling(g * f - 1e-9)
   deff <- NULL
-  if (!is.null(icc) && !is.na(icc) && icc > 0) {
-    .chk(icc, "icc", 0, 1, hi_open = TRUE)
+  if (.given(icc) && icc > 0) {
     .chk(cv, "cv", 0, 10)
-    if (!is.null(cluster_size) && !is.na(cluster_size)) {
+    if (.given(cluster_size)) {
       .chk(cluster_size, "cluster_size", 1, Inf)
       deff <- 1 + ((cv^2 + 1) * cluster_size - 1) * icc
       n_new <- if (is.null(groups)) ceiling(n * deff - 1e-9) else sum(adj(groups, deff))
@@ -235,7 +243,7 @@ ss_plan <- function(..., icc = NULL, cluster_size = NULL, n_clusters = NULL, cv 
                         .fmt(deff, 4), .fmt(cluster_size), .fmt(icc), .fmt(cv))
       cl <- list(mode = "size", m = cluster_size, k = ceiling(n_new / cluster_size))
     } else {
-      if (is.null(n_clusters) || is.na(n_clusters)) stop("Give `cluster_size` or `n_clusters` with `icc`.", call. = FALSE)
+      if (!.given(n_clusters)) stop("Give `cluster_size` or `n_clusters` with `icc`.", call. = FALSE)
       .chk(n_clusters, "n_clusters", 2, Inf, int = TRUE)
       den <- n_clusters - n * (1 + cv^2) * icc
       if (den <= 0)
@@ -261,8 +269,7 @@ ss_plan <- function(..., icc = NULL, cluster_size = NULL, n_clusters = NULL, cv 
   } else {
     cl <- NULL
   }
-  if (!is.null(attrition) && !is.na(attrition) && attrition > 0) {
-    .chk(attrition, "attrition", 0, 1, hi_open = TRUE)
+  if (.given(attrition) && attrition > 0) {
     before <- n
     groups <- adj(groups, 1 / (1 - attrition))
     n <- if (is.null(groups)) ceiling(n / (1 - attrition) - 1e-9) else sum(groups)
@@ -277,7 +284,7 @@ ss_plan <- function(..., icc = NULL, cluster_size = NULL, n_clusters = NULL, cv 
     n <- sum(alloc$n)
     steps <- rbind(steps, data.frame(step = "After stratified allocation", n = n,
                                      detail = sprintf("proportional allocation, rounded up%s",
-                                                      if (!is.null(min_stratum) && !is.na(min_stratum)) sprintf(", minimum %s per stratum", .n_fmt(ceiling(min_stratum))) else "")))
+                                                      if (.given(min_stratum)) sprintf(", minimum %s per stratum", .n_fmt(ceiling(min_stratum))) else "")))
   }
   rounded <- NULL
   if (n %% eq != 0) {
@@ -303,7 +310,7 @@ ss_plan <- function(..., icc = NULL, cluster_size = NULL, n_clusters = NULL, cv 
   if (.n_equal(list(groups = groups)) > 1) groups <- groups * 0 + ceiling(n / length(groups))
   structure(list(calcs = calcs, labels = labels, required = ns, governing = gov,
                  steps = steps, n = n, groups = groups, deff = deff, cluster = cl,
-                 attrition = if (!is.null(attrition) && !is.na(attrition) && attrition > 0) attrition else NULL,
+                 attrition = if (.given(attrition) && attrition > 0) attrition else NULL,
                  allocation = alloc, min_stratum = min_stratum,
                  strata_type = if (!is.null(alloc)) strata_type, group_history = ghist,
                  equal_groups = eq, rounded = rounded),
@@ -314,19 +321,21 @@ ss_plan <- function(..., icc = NULL, cluster_size = NULL, n_clusters = NULL, cv 
 #' @param x An `ssc_plan` object.
 #' @export
 print.ssc_plan <- function(x, ...) {
+  # labels padded to a common display width (not bytes, so non-ASCII names align); numbers right-aligned
+  pad <- function(s) paste0(s, strrep(" ", max(nchar(s, type = "width")) - nchar(s, type = "width")))
+  num <- function(n) formatC(.n_fmt(n), width = max(nchar(.n_fmt(n))))
+  multi <- length(x$calcs) > 1
   cat("Sample size plan\n\nPlanned analyses\n")
-  lab <- .calc_labels(x)
-  for (i in seq_along(x$calcs))
-    cat(sprintf("  %s %-60s N = %s\n", if (i == x$governing && length(x$calcs) > 1) "*" else " ", lab[i], .n_fmt(x$required[i])))
-  cat(if (length(x$calcs) > 1) "  (* governing analysis: largest requirement)\n", "\nSteps\n", sep = "")
-  for (i in seq_len(nrow(x$steps)))
-    cat(sprintf("  %-52s N = %s\n", x$steps$step[i], .n_fmt(x$steps$n[i])))
+  cat(sprintf("  %s %s  N = %s\n", ifelse(multi & seq_along(x$calcs) == x$governing, "*", " "),
+              pad(.calc_labels(x)), num(x$required)), sep = "")
+  if (multi) cat("  (* governing analysis: largest requirement)\n")
+  cat("\nSteps\n")
+  cat(sprintf("  %s  N = %s\n", pad(x$steps$step), num(x$steps$n)), sep = "")
   if (!is.null(x$allocation)) {
-    cat("\nAllocation by stratum\n")
     a <- x$allocation
-    for (i in seq_len(nrow(a)))
-      cat(sprintf("  %-20s %6.1f%%  n = %s %s\n", a$stratum[i], 100 * a$share[i], .n_fmt(a$n[i]),
-                  if (nzchar(a$note[i])) paste0("(", a$note[i], ")") else ""))
+    cat("\nAllocation by stratum\n")
+    cat(sprintf("  %s  %5.1f%%  n = %s%s\n", pad(a$stratum), 100 * a$share, num(a$n),
+                ifelse(nzchar(a$note), paste0("  (", a$note, ")"), "")), sep = "")
   }
   cat(sprintf("\nFinal sample size: N = %s\n", .n_fmt(x$n)))
   invisible(x)
@@ -437,7 +446,7 @@ manuscript_text <- function(x, details = TRUE, formulas = TRUE, references = TRU
   }
   if (!is.null(x$allocation)) {
     a <- x$allocation
-    has_min <- !is.null(x$min_stratum) && !is.na(x$min_stratum)
+    has_min <- .given(x$min_stratum)
     paras <- c(paras, sprintf("The sample was allocated to the %d strata in proportion to their size (n\u2095 = N \u00d7 W\u2095, where W\u2095 is the share of stratum h), rounding up%s: %s. Because of the rounding%s, the allocated total is N = %s.",
                               nrow(a), if (has_min) sprintf(" and with a minimum of %s participants per stratum", .n_fmt(ceiling(x$min_stratum))) else "",
                               paste0(a$stratum, " = ", .n_fmt(a$n), ifelse(nzchar(a$note), paste0(" (", a$note, ")"), ""), collapse = "; "),
@@ -476,8 +485,8 @@ manuscript_text <- function(x, details = TRUE, formulas = TRUE, references = TRU
              "\\subsection*{Sample size calculation}", "", paste0(tt(paras), "\n"))
     if (details) out <- c(out, "\\subsubsection*{Calculation details}", "", unlist(lapply(det, function(d) c(
       paste0("\\noindent\\textbf{", tt(d$title), "}\\\\"), paste0("\\textit{", tt(d$sub), "}"), "",
-      "\\noindent\\begin{tabular}{@{}ll@{}}", "\\multicolumn{2}{@{}l}{\\textbf{Input parameters}} \\\\", rows(d$inputs),
-      "\\multicolumn{2}{@{}l}{\\textbf{Output parameters}} \\\\", rows(d$outputs), "\\end{tabular}", ""))))
+      "\\noindent\\begin{tabular}{@{}ll@{}}", "\\hline", "\\multicolumn{2}{@{}l}{\\textbf{Input parameters}} \\\\", rows(d$inputs),
+      "\\multicolumn{2}{@{}l}{\\textbf{Output parameters}} \\\\", rows(d$outputs), "\\hline", "\\end{tabular}", ""))))
     if (formulas) out <- c(out, "\\subsubsection*{Formulas}", "", fo$latex, "")
     if (references) out <- c(out, "\\subsubsection*{References}", "",
                              paste0("\\noindent\\hangindent=2em ", .tex_ref(cites), "\\par"))
@@ -485,11 +494,15 @@ manuscript_text <- function(x, details = TRUE, formulas = TRUE, references = TRU
   }
   h <- function(s) gsub(">", "&gt;", gsub("<", "&lt;", gsub("&", "&amp;", s, fixed = TRUE), fixed = TRUE), fixed = TRUE)
   link <- function(s) gsub("(https?://[^ ]+[^ .,;)])", "<a href=\"\\1\" target=\"_blank\" rel=\"noopener\">\\1</a>", h(s))
-  rows <- function(l) paste0("<tr><td>", h(names(l)), "</td><td>", h(vapply(l, .fmt, "")), "</td></tr>", collapse = "")
+  # inline styles, because a table pasted into a word processor keeps those and drops CSS classes
+  td <- "<td style=\"padding:1px 18px 1px 0;vertical-align:top\">"
+  th <- function(s) paste0("<tr><th colspan=\"2\" style=\"text-align:left;padding:6px 0 2px\">", s, "</th></tr>")
+  rows <- function(l) paste0("<tr>", td, h(names(l)), "</td>", td, h(vapply(l, .fmt, "")), "</td></tr>", collapse = "")
   out <- c("<h3>Sample size calculation</h3>", paste0("<p>", h(paras), "</p>"))
   if (details) out <- c(out, "<h4>Calculation details</h4>", vapply(det, function(d) paste0(
-    "<p><b>", h(d$title), "</b><br><i>", h(d$sub), "</i></p><table class=\"ms-tab\"><tr><th colspan=\"2\">Input parameters</th></tr>",
-    rows(d$inputs), "<tr><th colspan=\"2\">Output parameters</th></tr>", rows(d$outputs), "</table>"), ""))
+    "<p><b>", h(d$title), "</b><br><i>", h(d$sub), "</i></p>",
+    "<table class=\"ms-tab\" style=\"border-collapse:collapse;border-top:1px solid #444;border-bottom:1px solid #444\">",
+    th("Input parameters"), rows(d$inputs), th("Output parameters"), rows(d$outputs), "</table>"), ""))
   tex <- math == "tex"
   if (formulas) out <- c(out, "<h4>Formulas</h4>", vapply(fo$blocks, function(b) paste0(
     "<p class=\"ms-ftitle\"><b>", h(b$title), "</b></p>",

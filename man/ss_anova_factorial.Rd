@@ -47,9 +47,9 @@ A x B: (a - 1)(b - 1); A x B x C: (a - 1)(b - 1)(c - 1). Number of
 groups: the number of cells, a x b (x c).
 }
 \examples{
-ss_anova_factorial(f = 0.25, df_num = 1, groups = 4)    # 2 x 2 design
-ss_anova_factorial(f = 0.1, df_num = 8, groups = 30, power = 0.95)  # N = 2283
-ss_anova_factorial(f = 0.25, df_num = 1, groups = 2, covariates = 1)   # ANCOVA
+ss_anova_factorial(f = 0.25, df_num = 1, groups = 4)
+ss_anova_factorial(f = 0.1, df_num = 8, groups = 30, power = 0.95)
+ss_anova_factorial(f = 0.25, df_num = 1, groups = 2, covariates = 1)
 }
 \references{
 Faul, F., Erdfelder, E., Lang, A.-G., & Buchner, A. (2007). G*Power 3: A

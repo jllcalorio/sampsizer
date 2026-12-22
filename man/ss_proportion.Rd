@@ -41,9 +41,9 @@ proportions and means when the population is small (say n0 above 5\% of N).
 It is not applied to hypothesis-test (power-based) sample sizes.
 }
 \examples{
-ss_proportion()                              # 385
-ss_proportion(population = 1200)             # with finite population correction
-ss_proportion(p = 0.02, margin = 0.2, relative = TRUE)   # rare condition
+ss_proportion()
+ss_proportion(population = 1200)
+ss_proportion(p = 0.02, margin = 0.2, relative = TRUE)
 }
 \references{
 Cochran, W. G. (1977). \emph{Sampling techniques} (3rd ed.). John Wiley & Sons.

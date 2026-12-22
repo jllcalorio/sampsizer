@@ -33,7 +33,7 @@
 #' 48, 193-204. \doi{10.1016/j.jbi.2014.02.013}
 #' @examples
 #' ss_diagnostic()
-#' ss_diagnostic(prevalence = 0.01)                      # rare disease
+#' ss_diagnostic(prevalence = 0.01)
 #' ss_diagnostic(design = "case-control")
 #' @export
 ss_diagnostic <- function(sens = 0.90, spec = 0.85, prevalence = 0.20,
@@ -126,8 +126,10 @@ ss_diagnostic <- function(sens = 0.90, spec = 0.85, prevalence = 0.20,
       pw <- pw_f
     }
   }
+  # as OpenEpi: the second group is r times the unrounded first group, rounded up on its own
+  n0 <- ceiling(r * n1 - 1e-9)
   n1 <- ceiling(n1 - 1e-9)
-  list(n1 = n1, n0 = ceiling(r * n1 - 1e-9), power = pw(n1), pw = pw, za = za)
+  list(n1 = n1, n0 = n0, power = pw(n1), pw = pw, za = za)
 }
 
 .tp_label <- c(fleiss_cc = "Fleiss with continuity correction",
@@ -227,7 +229,7 @@ ss_case_control <- function(or = 2, p0 = 0.30, ratio = 1, alpha = 0.05,
 #' \doi{10.1002/0471445428}
 #' @examples
 #' ss_cohort(rr = 2, p0 = 0.10)
-#' ss_cohort(p0 = 0.30, p1 = 0.20)    # a trial: 30% vs 20% events
+#' ss_cohort(p0 = 0.30, p1 = 0.20)
 #' @export
 ss_cohort <- function(rr = 2, p0 = 0.10, p1 = NULL, ratio = 1, alpha = 0.05,
                       power = 0.80, method = c("fleiss_cc", "fleiss", "kelsey")) {
@@ -267,6 +269,152 @@ ss_cohort <- function(rr = 2, p0 = 0.10, p1 = NULL, ratio = 1, alpha = 0.05,
        dist = list(family = "z", m1 = stats::qnorm(r$power) + r$za, s1 = 1, tails = 2, crit = r$za))
 }
 
+# Exact unconditional power (and size) of McNemar's exact test, as in G*Power (Faul et al.,
+# 2007): the number of discordant pairs is B(n, pd); given i of them, f12 ~ B(i, OR/(1 + OR)) is
+# tested against B(i, 1/2). Terms of the sum below 1e-15 are skipped. With bound = TRUE the
+# randomized test replaces the exact one: its power is never smaller and never falls as n
+# grows, so it bounds the search for the smallest n (the exact test's power is saw-toothed).
+.mcnemar <- function(n, or, pd, alpha, tails, minor, bound = FALSE) {
+  i <- stats::qbinom(1e-15, n, pd):stats::qbinom(1e-15, n, pd, lower.tail = FALSE)
+  w <- stats::dbinom(i, n, pd)
+  cp <- .mcnemar_given(i, or, alpha, tails, minor, bound)
+  list(power = sum(w * cp$power), alpha = sum(w * cp$alpha))
+}
+
+# Power and size of the test given i discordant pairs (vectorized over i).
+.mcnemar_given <- function(i, or, alpha, tails, minor, bound = FALSE) {
+  p <- min(or, 1 / or) / (1 + min(or, 1 / or))
+  # probability, when the success probability is q, that the level-a test rejecting for small counts rejects
+  rej <- function(a, q) {
+    k <- stats::qbinom(a, i, 0.5)
+    k <- k - (stats::pbinom(k, i, 0.5) > a * (1 + 1e-12))
+    out <- stats::pbinom(k, i, q)
+    if (bound) out + (a - stats::pbinom(k, i, 0.5)) / stats::dbinom(k + 1, i, 0.5) * stats::dbinom(k + 1, i, q) else out
+  }
+  if (tails == 1) {
+    pw <- rej(alpha, p)
+    al <- rej(alpha, 0.5)
+  } else {
+    # the minor tail (away from H1) gets alpha/2; the major tail alpha/2 or, with minor = TRUE,
+    # what the minor tail leaves of alpha (G*Power's alpha balancing options 1 and 2)
+    am <- rej(alpha / 2, 0.5)
+    aM <- if (!minor) alpha / 2 else if (bound) alpha else alpha - am
+    pw <- rej(aM, p) + rej(alpha / 2, 1 - p)
+    al <- rej(aM, 0.5) + am
+  }
+  list(power = pw, alpha = al)
+}
+
+#' Sample size for the McNemar test (paired proportions)
+#'
+#' Replicates G*Power 3.1 "Exact - Proportions: Inequality, two dependent
+#' groups (McNemar)": the exact unconditional power of McNemar's exact test
+#' (McNemar, 1947; Faul et al., 2007) for a yes/no outcome measured twice in
+#' the same participants (before and after, or under two conditions) or once
+#' in each member of a matched pair.
+#'
+#' Only the discordant pairs carry information. With \eqn{\pi_{12}} the
+#' proportion of pairs with a yes under the treatment and a no under the
+#' standard condition, and \eqn{\pi_{21}} the reverse, the effect size is the
+#' odds ratio \eqn{OR = \pi_{12}/\pi_{21}}, and \eqn{\pi_D = \pi_{12} +
+#' \pi_{21}} is the proportion of discordant pairs. The number of discordant
+#' pairs \eqn{n_D} follows \eqn{B(N, \pi_D)}; given \eqn{n_D = i}, the count
+#' \eqn{f_{12}} follows \eqn{B(i, OR/(1 + OR))} and is tested against
+#' \eqn{B(i, 1/2)} with the exact binomial test. The power is the average of
+#' these conditional powers over \eqn{n_D}. The sum is computed in full;
+#' G*Power stops it early, which can lower its power in the fifth decimal
+#' place (0.839343 instead of 0.839357 in the example of its manual).
+#'
+#' The test is discrete, so the power need not rise with every added pair
+#' (a saw-tooth pattern when nearly all pairs are discordant). As in G*Power,
+#' N is the smallest number of pairs whose power reaches the target; a
+#' slightly larger N can have a lower power.
+#'
+#' @param or Odds ratio \eqn{\pi_{12}/\pi_{21}} of the discordant pairs
+#'   (G*Power: "Odds ratio"); 1 is no effect.
+#' @param p_disc Proportion of discordant pairs, \eqn{\pi_{12} + \pi_{21}}
+#'   (G*Power: "Prop discordant pairs").
+#' @param alpha Significance level.
+#' @param power Desired power.
+#' @param tails 1 or 2.
+#' @param balance Alpha balancing of the two-tailed test (G*Power options):
+#'   `"equal"` assigns alpha/2 to each tail (G*Power's default); `"minor"`
+#'   assigns alpha/2 to the minor tail (the one away from the effect) and what
+#'   it leaves of alpha to the major tail.
+#' @return An object of class `ssc`; `n` is the number of pairs.
+#' @references
+#' Faul, F., Erdfelder, E., Lang, A.-G., & Buchner, A. (2007). G*Power 3: A
+#' flexible statistical power analysis program for the social, behavioral,
+#' and biomedical sciences. *Behavior Research Methods*, 39(2), 175-191.
+#' \doi{10.3758/BF03193146}
+#'
+#' McNemar, Q. (1947). Note on the sampling error of the difference between
+#' correlated proportions or percentages. *Psychometrika*, 12(2), 153-157.
+#' \doi{10.1007/BF02295996}
+#' @examples
+#' ss_mcnemar(or = 2, p_disc = 0.3)
+#' ss_mcnemar(or = 0.25, p_disc = 0.4, tails = 1)
+#' ss_mcnemar(or = 0.25, p_disc = 0.4, balance = "minor")
+#' @export
+ss_mcnemar <- function(or = 2, p_disc = 0.3, alpha = 0.05, power = 0.80, tails = 2,
+                       balance = c("equal", "minor")) {
+  balance <- match.arg(balance)
+  .chk(or, "or", 1e-6, 1e6)
+  if (abs(log(or)) < 1e-8) stop("The odds ratio must differ from 1.", call. = FALSE)
+  .chk(p_disc, "p_disc", 1e-6, 1 - 1e-6)
+  .chk_ap(alpha, power)
+  .chk_tails(tails)
+  minor <- tails == 2 && balance == "minor"
+  pf <- function(n, es = or) .mcnemar(n, es, p_disc, alpha, tails, minor)$power
+  zab <- stats::qnorm(1 - alpha / tails) + stats::qnorm(power)
+  # the randomized test's power never falls with n and is never below the exact test's, so no
+  # n below its smallest n can reach the target: step up from there to the first n that does.
+  # The powers given i discordant pairs do not depend on n: compute them once per 1,000 steps
+  # and move the binomial weights of i one pair at a time
+  n <- .min_n(function(m) .mcnemar(m, or, p_disc, alpha, tails, minor, bound = TRUE)$power, power,
+              lo = 1, start = (zab / (2 * abs(or / (1 + or) - 0.5)))^2 / p_disc)
+  repeat {
+    top <- n + 1000
+    i <- stats::qbinom(1e-15, n, p_disc):stats::qbinom(1e-15, top, p_disc, lower.tail = FALSE)
+    cp <- .mcnemar_given(i, or, alpha, tails, minor)$power
+    w <- stats::dbinom(i, n, p_disc)
+    while (n <= top && sum(w * cp) < power) {
+      w <- (1 - p_disc) * w + p_disc * c(0, w[-length(w)])
+      n <- n + 1
+    }
+    if (n <= top) break
+  }
+  r <- .mcnemar(n, or, p_disc, alpha, tails, minor)
+  p12 <- p_disc * or / (1 + or)
+  p21 <- p_disc / (1 + or)
+  split <- if (tails == 1) NULL else if (minor) "\u03b1/2 in the minor tail, the rest in the major tail" else "\u03b1/2 in each tail"
+  inputs <- c(list(`Tail(s)` = .tail_lab(tails), "Odds ratio OR = \u03c0\u2081\u2082/\u03c0\u2082\u2081" = or,
+                   "Significance level \u03b1" = alpha, "Power (1 \u2212 \u03b2)" = power,
+                   `Proportion of discordant pairs` = p_disc),
+              if (tails == 2) list(`Alpha balancing` = split))
+  outputs <- list("Proportion \u03c0\u2081\u2082" = p12, "Proportion \u03c0\u2082\u2081" = p21,
+                  `Expected discordant pairs` = n * p_disc, `Total sample size` = n,
+                  `Actual power` = r$power, "Actual \u03b1" = r$alpha)
+  tex <- c(
+    "1-\\beta = \\sum_{i=0}^{N} \\binom{N}{i}\\,\\pi_D^{\\,i}(1-\\pi_D)^{N-i}\\;P\\left(\\text{reject } H_0 \\mid n_D = i\\right)",
+    "f_{12} \\mid n_D = i \\;\\sim\\; B\\left(i, \\tfrac{OR}{1+OR}\\right) \\text{ under } H_1, \\qquad B\\left(i, \\tfrac{1}{2}\\right) \\text{ under } H_0",
+    "OR = \\frac{\\pi_{12}}{\\pi_{21}}, \\qquad \\pi_D = \\pi_{12} + \\pi_{21}"
+  )
+  text <- sprintf("Power = \u03a3\u1d62 P(n_D = i) \u00d7 P(reject H\u2080 | n_D = i): the number of discordant pairs n_D follows B(N, \u03c0_D), and given n_D = i, the count f\u2081\u2082 follows B(i, OR/(1 + OR)) and is tested against B(i, \u00bd) with the exact binomial test%s (exact unconditional power; Faul et al., 2007). OR = \u03c0\u2081\u2082/\u03c0\u2082\u2081 and \u03c0_D = \u03c0\u2081\u2082 + \u03c0\u2082\u2081. N is the smallest number of pairs whose power reaches the target.",
+                  if (is.null(split)) "" else paste0(", ", split))
+  sentence <- sprintf(
+    "For the McNemar test of paired proportions (McNemar, 1947; %s), an a priori power analysis with the exact unconditional power computed as in G*Power (Faul et al., 2007) indicated that N = %s pairs were required to detect an odds ratio of %s for the discordant pairs (\u03c0\u2081\u2082 = %s, \u03c0\u2082\u2081 = %s; %s of pairs discordant) with \u03b1 = %s and power (1 \u2212 \u03b2) = %s (actual power = %s; actual \u03b1 = %s).",
+    if (tails == 1) "one-tailed" else paste0("two-tailed, ", split), .n_fmt(n), .apa(or, 2),
+    .apa(p12, 3, FALSE), .apa(p21, 3, FALSE), .pct(p_disc), .apa(alpha, 2, FALSE), .apa(power, 2, FALSE),
+    .apa(r$power, 3, FALSE), .apa(r$alpha, 3, FALSE))
+  .ssc(test = "Exact: Proportions: Inequality, two dependent groups (McNemar)",
+       name = "McNemar test", inputs = inputs, outputs = outputs, n = n, power = r$power,
+       es = list(value = or, symbol = "OR"), method = "Exact unconditional power (Faul et al., 2007)",
+       formula = list(tex = tex, text = text), sentence = sentence, refs = c("mcnemar1947", "faul2007"),
+       power_fun = pf, target = power, es_axis = .axis("OR", or, ratio = TRUE, lim = c(1e-6, 1e6)),
+       symbols = c("N", "OR_mc", "pi12", "pi21", "pi_D", "n_disc", "f12", "alpha", "beta"))
+}
+
 #' Sample size to detect a rare disease or event
 #'
 #' The number of people to examine so that at least one case is observed
@@ -293,15 +441,15 @@ ss_cohort <- function(rr = 2, p0 = 0.10, p1 = NULL, ratio = 1, alpha = 0.05,
 #' everything all right? Interpreting zero numerators. *JAMA*, 249(13),
 #' 1743-1745. \doi{10.1001/jama.1983.03330370053031}
 #' @examples
-#' ss_rare_event(p = 0.001)             # 2,995 (rule of three: 3,000)
+#' ss_rare_event(p = 0.001)
 #' ss_rare_event(p = 0.01, population = 500)
 #' @export
 ss_rare_event <- function(p = 0.001, conf = 0.95, population = NULL) {
   .chk(p, "p", 0, 1, TRUE, TRUE)
   .chk(conf, "conf", 0, 1, TRUE, TRUE)
   .chk_pop(population)
-  n_inf <- ceiling(log(1 - conf) / log(1 - p) - 1e-9)
-  fin <- !is.null(population) && !is.na(population)
+  n_inf <- max(1, ceiling(log(1 - conf) / log(1 - p) - 1e-9))
+  fin <- .given(population)
   outputs <- list(`Sample size (binomial)` = n_inf,
                   "Rule-of-three approximation (\u2212ln(1 \u2212 conf)/p)" = ceiling(-log(1 - conf) / p - 1e-9))
   n <- n_inf

@@ -145,9 +145,21 @@ es_d <- function(m1 = NULL, m2 = NULL, sd1 = NULL, sd2 = NULL, n1 = NULL,
                  n2 = NULL, t = NULL) {
   if (!is.null(t)) {
     if (!.need(n1, n2)) stop("`n1` and `n2` are needed with `t`.", call. = FALSE)
+    .chk(t, "t")
+    .chk(n1, "n1", 1, Inf)
+    .chk(n2, "n2", 1, Inf)
     return(structure(abs(t) * sqrt(1 / n1 + 1 / n2), sd_pooled = NA_real_))
   }
   if (!.need(m1, m2, sd1, sd2)) stop("Give `m1`, `m2`, `sd1`, `sd2` (or `t`).", call. = FALSE)
+  .chk(m1, "m1")
+  .chk(m2, "m2")
+  .chk(sd1, "sd1", 0, Inf, TRUE)
+  .chk(sd2, "sd2", 0, Inf, TRUE)
+  if (.need(n1, n2)) {
+    .chk(n1, "n1", 1, Inf)
+    .chk(n2, "n2", 1, Inf)
+    if (n1 + n2 <= 2) stop("`n1 + n2` must be larger than 2.", call. = FALSE)
+  }
   sp <- if (.need(n1, n2)) sqrt(((n1 - 1) * sd1^2 + (n2 - 1) * sd2^2) / (n1 + n2 - 2)) else
     sqrt((sd1^2 + sd2^2) / 2)
   structure(abs(m1 - m2) / sp, sd_pooled = sp)
@@ -176,7 +188,7 @@ es_d <- function(m1 = NULL, m2 = NULL, sd1 = NULL, sd2 = NULL, n1 = NULL,
 #' *Frontiers in Psychology*, 4, 863. \doi{10.3389/fpsyg.2013.00863}
 #' @examples
 #' es_dz(mean_diff = 2.1, sd_diff = 4.2)
-#' es_dz(m1 = 0, m2 = 0.4, sd1 = 1, sd2 = 1, r = 0.55)   # 0.4216
+#' es_dz(m1 = 0, m2 = 0.4, sd1 = 1, sd2 = 1, r = 0.55)
 #' es_dz(t = 3.1, n = 30)
 #' @export
 es_dz <- function(mean_diff = NULL, sd_diff = NULL, m1 = NULL, m2 = NULL,
@@ -184,14 +196,31 @@ es_dz <- function(mean_diff = NULL, sd_diff = NULL, m1 = NULL, m2 = NULL,
                   mu0 = NULL) {
   if (!is.null(t)) {
     if (is.null(n)) stop("`n` is needed with `t`.", call. = FALSE)
+    .chk(t, "t")
+    .chk(n, "n", 1, Inf)
     return(structure(abs(t) / sqrt(n), sd_diff = NA_real_))
   }
-  if (.need(mean_diff, sd_diff)) return(structure(abs(mean_diff) / sd_diff, sd_diff = sd_diff))
-  if (.need(m1, sd1, mu0)) return(structure(abs(m1 - mu0) / sd1, sd_diff = sd1))
+  if (.need(mean_diff, sd_diff)) {
+    .chk(mean_diff, "mean_diff")
+    .chk(sd_diff, "sd_diff", 0, Inf, TRUE)
+    return(structure(abs(mean_diff) / sd_diff, sd_diff = sd_diff))
+  }
+  if (.need(m1, sd1, mu0)) {
+    .chk(m1, "m1")
+    .chk(sd1, "sd1", 0, Inf, TRUE)
+    .chk(mu0, "mu0")
+    return(structure(abs(m1 - mu0) / sd1, sd_diff = sd1))
+  }
   if (!.need(m1, m2, sd1, sd2, r))
     stop("Give `mean_diff` and `sd_diff`; or `m1`, `m2`, `sd1`, `sd2`, `r`; or `t` and `n`.",
          call. = FALSE)
-  sdd <- sqrt(sd1^2 + sd2^2 - 2 * r * sd1 * sd2)
+  .chk(m1, "m1")
+  .chk(m2, "m2")
+  .chk(sd1, "sd1", 0, Inf, TRUE)
+  .chk(sd2, "sd2", 0, Inf, TRUE)
+  .chk(r, "r", -1, 1)
+  sdd <- sqrt(max(0, sd1^2 + sd2^2 - 2 * r * sd1 * sd2))
+  if (sdd < 1e-12) stop("These SDs and `r` make the SD of the differences zero.", call. = FALSE)
   structure(abs(m1 - m2) / sdd, sd_diff = sdd)
 }
 
@@ -227,13 +256,25 @@ es_f <- function(eta2 = NULL, F = NULL, df1 = NULL, df2 = NULL,
                  var_effect = NULL, var_error = NULL, means = NULL, sd = NULL,
                  n = NULL) {
   f2 <- if (!is.null(eta2)) {
+    .chk(eta2, "eta2", 0, 1, hi_open = TRUE)
     eta2 / (1 - eta2)
   } else if (!is.null(F)) {
     if (!.need(df1, df2)) stop("`df1` and `df2` are needed with `F`.", call. = FALSE)
+    .chk(F, "F", 0, Inf)
+    .chk(df1, "df1", 0, Inf, TRUE)
+    .chk(df2, "df2", 0, Inf, TRUE)
     F * df1 / df2
   } else if (.need(var_effect, var_error)) {
+    .chk(var_effect, "var_effect", 0, Inf)
+    .chk(var_error, "var_error", 0, Inf, TRUE)
     var_effect / var_error
   } else if (.need(means, sd)) {
+    if (!is.numeric(means) || length(means) < 2 || !all(is.finite(means)))
+      stop("`means` must hold two or more finite numbers.", call. = FALSE)
+    if (!is.numeric(sd) || !length(sd) %in% c(1, length(means)) || !all(is.finite(sd) & sd > 0))
+      stop("`sd` must be one positive number or one per group.", call. = FALSE)
+    if (!is.null(n) && (!is.numeric(n) || !length(n) %in% c(1, length(means)) || !all(is.finite(n) & n > 0)))
+      stop("`n` must be one positive number or one per group.", call. = FALSE)
     n <- if (is.null(n)) rep(1, length(means)) else rep_len(n, length(means))
     sw <- if (length(sd) > 1) sqrt(sum((n - 1) * sd^2) / sum(n - 1)) else sd
     if (length(sd) > 1 && all(n == 1)) sw <- sqrt(mean(sd^2))
@@ -272,14 +313,24 @@ es_f <- function(eta2 = NULL, F = NULL, df1 = NULL, df2 = NULL,
 es_f2 <- function(R2 = NULL, F = NULL, df1 = NULL, df2 = NULL, delta_R2 = NULL,
                   R2_full = NULL, r_yx = NULL, R_xx = NULL) {
   f2 <- if (!is.null(R2)) {
+    .chk(R2, "R2", 0, 1, hi_open = TRUE)
     R2 / (1 - R2)
   } else if (!is.null(F)) {
     if (!.need(df1, df2)) stop("`df1` and `df2` are needed with `F`.", call. = FALSE)
+    .chk(F, "F", 0, Inf)
+    .chk(df1, "df1", 0, Inf, TRUE)
+    .chk(df2, "df2", 0, Inf, TRUE)
     F * df1 / df2
   } else if (.need(delta_R2, R2_full)) {
+    .chk(R2_full, "R2_full", 0, 1, hi_open = TRUE)
+    .chk(delta_R2, "delta_R2", 0, R2_full)
     delta_R2 / (1 - R2_full)
   } else if (.need(r_yx, R_xx)) {
+    if (!is.numeric(r_yx) || !all(is.finite(r_yx) & abs(r_yx) < 1))
+      stop("`r_yx` must hold correlations between -1 and 1.", call. = FALSE)
     R_xx <- as.matrix(R_xx)
+    if (!is.numeric(R_xx) || !all(is.finite(R_xx)) || nrow(R_xx) != ncol(R_xx) || nrow(R_xx) != length(r_yx))
+      stop("`R_xx` must be a square correlation matrix with one row per element of `r_yx`.", call. = FALSE)
     if (any(eigen(R_xx, symmetric = TRUE, only.values = TRUE)$values <= 0))
       stop("The predictor correlation matrix is not positive definite.", call. = FALSE)
     r2 <- drop(t(r_yx) %*% solve(R_xx, r_yx))
@@ -317,7 +368,10 @@ es_w <- function(p0 = NULL, p1 = NULL, table = NULL, chisq = NULL, n = NULL,
                  V = NULL, k = NULL) {
   if (!is.null(table)) {
     tab <- as.matrix(table)
-    if (any(tab < 0) || sum(tab) <= 0) stop("`table` must hold non-negative counts.", call. = FALSE)
+    if (!is.numeric(tab) || !all(is.finite(tab)) || any(tab < 0) || sum(tab) <= 0)
+      stop("`table` must hold non-negative counts.", call. = FALSE)
+    if (nrow(tab) < 2 || ncol(tab) < 2)
+      stop("`table` needs at least 2 rows and 2 columns (use `p0` and `p1` for a goodness-of-fit test).", call. = FALSE)
     p <- tab / sum(tab)
     e <- outer(rowSums(p), colSums(p))
     if (any(e == 0)) stop("A row or column of `table` sums to zero.", call. = FALSE)
@@ -325,12 +379,23 @@ es_w <- function(p0 = NULL, p1 = NULL, table = NULL, chisq = NULL, n = NULL,
   }
   if (.need(p0, p1)) {
     if (length(p0) != length(p1)) stop("`p0` and `p1` must have the same length.", call. = FALSE)
+    if (!is.numeric(p0) || !is.numeric(p1) || length(p0) < 2 || !all(is.finite(c(p0, p1))) ||
+        any(p0 <= 0) || any(p1 < 0) || sum(p1) <= 0)
+      stop("`p0` and `p1` must be two or more probabilities (or counts), with every `p0` above 0.", call. = FALSE)
     p0 <- p0 / sum(p0)
     p1 <- p1 / sum(p1)
     return(structure(sqrt(sum((p1 - p0)^2 / p0)), df = length(p0) - 1))
   }
-  if (.need(chisq, n)) return(structure(sqrt(chisq / n), df = NA_real_))
-  if (.need(V, k)) return(structure(V * sqrt(k - 1), df = NA_real_))
+  if (.need(chisq, n)) {
+    .chk(chisq, "chisq", 0, Inf)
+    .chk(n, "n", 0, Inf, TRUE)
+    return(structure(sqrt(chisq / n), df = NA_real_))
+  }
+  if (.need(V, k)) {
+    .chk(V, "V", 0, 1)
+    .chk(k, "k", 2, Inf, int = TRUE)
+    return(structure(V * sqrt(k - 1), df = NA_real_))
+  }
   stop("Give `p0` and `p1`; or `table`; or `chisq` and `n`; or `V` and `k`.", call. = FALSE)
 }
 
@@ -353,16 +418,21 @@ es_w <- function(p0 = NULL, p1 = NULL, table = NULL, chisq = NULL, n = NULL,
 #' es_or(b = 0.405)
 #' @export
 es_or <- function(p0 = NULL, p1 = NULL, rr = NULL, b = NULL) {
+  if (!is.null(p0)) .chk(p0, "p0", 0, 1, TRUE, TRUE)
   or <- if (!is.null(b)) {
+    .chk(b, "b")
     exp(b)
   } else if (.need(p0, p1)) {
+    .chk(p1, "p1", 0, 1, TRUE, TRUE)
     (p1 / (1 - p1)) / (p0 / (1 - p0))
   } else if (.need(p0, rr)) {
+    .chk(rr, "rr", 0, Inf, TRUE)
     if (rr * p0 >= 1) stop("`rr * p0` must be below 1.", call. = FALSE)
     rr * (1 - p0) / (1 - rr * p0)
   } else {
     stop("Give `p0` and `p1`; or `p0` and `rr`; or `b`.", call. = FALSE)
   }
+  if (!is.finite(or) || or <= 0) stop("`b` is too extreme: the odds ratio would be 0 or infinite.", call. = FALSE)
   p1 <- if (!is.null(p0)) or * p0 / (1 - p0 + or * p0) else NA_real_
   structure(or, p1 = p1)
 }
@@ -390,10 +460,14 @@ es_or <- function(p0 = NULL, p1 = NULL, rr = NULL, b = NULL) {
 #' es_r(spearman = 0.30)
 #' @export
 es_r <- function(r2 = NULL, t = NULL, df = NULL, spearman = NULL, kendall = NULL) {
-  if (!is.null(r2)) return(sqrt(r2))
-  if (.need(t, df)) return(t / sqrt(t^2 + df))
-  if (!is.null(spearman)) return(2 * sin(pi * spearman / 6))
-  if (!is.null(kendall)) return(sin(pi * kendall / 2))
+  if (!is.null(r2)) return(sqrt(.chk(r2, "r2", 0, 1)))
+  if (.need(t, df)) {
+    .chk(t, "t")
+    .chk(df, "df", 0, Inf, TRUE)
+    return(t / sqrt(t^2 + df))
+  }
+  if (!is.null(spearman)) return(2 * sin(pi * .chk(spearman, "spearman", -1, 1) / 6))
+  if (!is.null(kendall)) return(sin(pi * .chk(kendall, "kendall", -1, 1) / 2))
   stop("Give `r2`; or `t` and `df`; or `spearman`; or `kendall`.", call. = FALSE)
 }
 
@@ -419,7 +493,14 @@ es_r <- function(r2 = NULL, t = NULL, df = NULL, spearman = NULL, kendall = NULL
 #' sd_from(n = 25, lower = 10.2, upper = 15.8)
 #' @export
 sd_from <- function(n, se = NULL, lower = NULL, upper = NULL, level = 0.95) {
-  if (!is.null(se)) return(se * sqrt(n))
+  if (!is.null(se)) {
+    .chk(n, "n", 1, Inf)
+    return(.chk(se, "se", 0, Inf) * sqrt(n))
+  }
   if (!.need(lower, upper)) stop("Give `se`, or `lower` and `upper`.", call. = FALSE)
+  .chk(n, "n", 2, Inf)
+  .chk(lower, "lower")
+  .chk(upper, "upper", lower, Inf, TRUE)
+  .chk(level, "level", 0, 1, TRUE, TRUE)
   sqrt(n) * (upper - lower) / (2 * stats::qt(1 - (1 - level) / 2, n - 1))
 }

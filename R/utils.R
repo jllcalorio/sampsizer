@@ -17,6 +17,9 @@
   invisible(x)
 }
 
+# Is an optional argument given? NULL and a single NA (the app's empty field) mean "not given".
+.given <- function(x) !is.null(x) && !(length(x) == 1L && is.na(x))
+
 .chk_ap <- function(alpha, power) {
   .chk(alpha, "alpha", 0, 1, TRUE, TRUE)
   .chk(power, "power", 0, 1, TRUE, TRUE)
@@ -32,7 +35,7 @@
 # `start` is a guess (e.g. a normal approximation) that saves evaluations.
 .min_n <- function(f, target, lo, start = lo, max_n = 1e7) {
   ok <- function(n) isTRUE(f(n) >= target)
-  start <- max(lo, ceiling(start))
+  start <- min(max(lo, ceiling(start)), max_n)
   if (ok(start)) {
     hi <- start
     step <- 1
@@ -52,7 +55,7 @@
     repeat {
       cand <- lo + step
       if (cand > max_n)
-        stop("The required sample size exceeds ", format(max_n, big.mark = ","),
+        stop("The required sample size exceeds ", .n_fmt(max_n),
              ". Check the effect size (it may be too small).", call. = FALSE)
       if (ok(cand)) {
         hi <- cand
@@ -168,6 +171,92 @@ print.ssc <- function(x, ...) {
           sep = "")
   }
   invisible(x)
+}
+
+#' Power and minimum detectable effect at a given sample size
+#'
+#' Post hoc and sensitivity analyses (G*Power's "post hoc" and "sensitivity"
+#' types of power analysis) for a power-based calculation. `ss_power()` gives
+#' the power of the test at other total sample sizes, for the effect size of
+#' `x`. `ss_sensitivity()` gives the smallest effect size that reaches `power`
+#' at each total sample size: the minimum detectable effect.
+#'
+#' Both use the calculation's own power function, with every other input of
+#' `x` (alpha, tails, allocation ratio, number of groups, and so on)
+#' unchanged; the groups follow the allocation ratio of `x`, with fractional
+#' group sizes as in the a priori search. The effect size is on the scale of
+#' the x axis of `plot(x, "effect")`, given by `x$es_axis$symbol`: Cohen's d,
+#' (partial) eta-squared for analysis of variance, R-squared or f-squared for
+#' linear regression, the correlation, w, or the odds, risk or rate ratio. The
+#' search moves away from the null value in the direction of the effect of
+#' `x`: an odds ratio below 1 gives a minimum detectable odds ratio below 1.
+#'
+#' @param x An `ssc` object from a power-based `ss_*()` function (not one of
+#'   the precision-based formulas).
+#' @param n Total sample size(s): whole numbers.
+#' @param power Desired power (default: the target power of `x`).
+#' @return `ss_power()`: the power at each `n`, `NA` where the test is not
+#'   defined (for example, too few observations per group).
+#'   `ss_sensitivity()`: the minimum detectable effect at each `n`, `NA` where
+#'   no effect size in the allowed range reaches `power`.
+#' @examples
+#' x <- ss_ttest_ind(d = 0.5)
+#' ss_power(x, n = c(64, 100, 128))
+#' ss_sensitivity(x, n = c(64, 100, 128))
+#' ss_sensitivity(ss_case_control(or = 2, p0 = 0.3), n = 300)
+#' @export
+ss_power <- function(x, n) {
+  pf <- .pf_at(x, n)
+  vapply(n, function(m) pf(m), 0)
+}
+
+#' @rdname ss_power
+#' @export
+ss_sensitivity <- function(x, n, power = x$target) {
+  pf <- .pf_at(x, n)
+  .chk(power, "power", 0, 1, TRUE, TRUE)
+  ax <- x$es_axis
+  d0 <- if (ax$ratio) log(ax$value) else ax$value - ax$null
+  edge <- if (d0 > 0) ax$lim[2] else ax$lim[1]
+  far <- abs(if (ax$ratio) log(edge) else edge - ax$null)
+  t_max <- if (is.finite(far)) far * (1 - 1e-9) else if (ax$ratio) log(1e4) else 1e4
+  es <- function(t) if (ax$ratio) exp(sign(d0) * t) else ax$null + sign(d0) * t
+  vapply(n, function(m) {
+    g <- function(t) {
+      p <- pf(m, es(t))
+      if (is.finite(p)) p - power else -1
+    }
+    # bracket the first crossing from the null: power need not keep rising (the Wald tests
+    # of logistic and Poisson regression lose power at extreme effects), so start below both
+    # the assumed effect and its sqrt(N / n) rescaling and step upward.
+    # simplified: a 1.25-fold step could skip a window of enough power narrower than that;
+    # the Wald tests' windows are far wider
+    t <- min(abs(d0) * min(1, sqrt(x$n / m)), t_max) / 2
+    if (g(t) >= 0) {
+      repeat {
+        if (t < abs(d0) * 1e-9) stop("`power` must be larger than alpha.", call. = FALSE)
+        if (g(t / 2) < 0) break
+        t <- t / 2
+      }
+      lo <- t / 2
+    } else {
+      repeat {
+        if (t >= t_max) return(NA_real_)
+        lo <- t
+        t <- min(1.25 * t, t_max)
+        if (g(t) >= 0) break
+      }
+    }
+    es(stats::uniroot(g, c(lo, t), tol = 1e-10 * t)$root)
+  }, 0)
+}
+
+.pf_at <- function(x, n) {
+  if (!inherits(x, "ssc")) stop("`x` must be a calculation returned by an ss_*() function.", call. = FALSE)
+  if (is.null(x$power_fun)) stop("`x` is a precision-based calculation: it has no power function.", call. = FALSE)
+  if (!(is.numeric(n) && length(n) && all(is.finite(n) & n >= 1 & abs(n - round(n)) < 1e-9)))
+    stop("`n` must be whole numbers of at least 1.", call. = FALSE)
+  .safe(x$power_fun)
 }
 
 # Running text as LaTeX: escape LaTeX's special characters, then write the Unicode symbols of

@@ -41,7 +41,7 @@
 #' \doi{10.3758/BF03193146}
 #' @examples
 #' ss_anova_oneway(f = 0.25, groups = 5)
-#' ss_anova_oneway(f = 0.25, groups = 10, power = 0.95)   # N = 390
+#' ss_anova_oneway(f = 0.25, groups = 10, power = 0.95)
 #' @export
 ss_anova_oneway <- function(f = 0.25, groups = 5, alpha = 0.05, power = 0.80) {
   .chk(f, "f", 0, Inf, TRUE)
@@ -103,9 +103,9 @@ ss_anova_oneway <- function(f = 0.25, groups = 5, alpha = 0.05, power = 0.80) {
 #' and biomedical sciences. *Behavior Research Methods*, 39(2), 175-191.
 #' \doi{10.3758/BF03193146}
 #' @examples
-#' ss_anova_factorial(f = 0.25, df_num = 1, groups = 4)    # 2 x 2 design
-#' ss_anova_factorial(f = 0.1, df_num = 8, groups = 30, power = 0.95)  # N = 2283
-#' ss_anova_factorial(f = 0.25, df_num = 1, groups = 2, covariates = 1)   # ANCOVA
+#' ss_anova_factorial(f = 0.25, df_num = 1, groups = 4)
+#' ss_anova_factorial(f = 0.1, df_num = 8, groups = 30, power = 0.95)
+#' ss_anova_factorial(f = 0.25, df_num = 1, groups = 2, covariates = 1)
 #' @export
 ss_anova_factorial <- function(f = 0.25, df_num = 1, groups = 4, covariates = 0,
                                alpha = 0.05, power = 0.80, effect = NULL) {
@@ -114,6 +114,8 @@ ss_anova_factorial <- function(f = 0.25, df_num = 1, groups = 4, covariates = 0,
   .chk(groups, "groups", 1, 10000, int = TRUE)
   .chk(covariates, "covariates", 0, 1000, int = TRUE)
   .chk_ap(alpha, power)
+  if (!is.null(effect) && !(is.character(effect) && length(effect) == 1L && !is.na(effect)))
+    stop("`effect` must be a single character string (a label such as \"A x B interaction\").", call. = FALSE)
   pf <- function(n, es = .eta(f)) .pow_f(.eta_f(es)^2 * n, df_num, n - groups - covariates, alpha)
   start <- ((stats::qnorm(1 - alpha) + stats::qnorm(power))^2 + df_num) / f^2
   n <- .min_n(pf, power, lo = groups + covariates + 1, start = start)
@@ -197,8 +199,8 @@ ss_anova_factorial <- function(f = 0.25, df_num = 1, groups = 4, covariates = 0,
 #' cumulative science: A practical primer for t-tests and ANOVAs.
 #' *Frontiers in Psychology*, 4, 863. \doi{10.3389/fpsyg.2013.00863}
 #' @examples
-#' ss_anova_rm(effect = "within", groups = 1, measurements = 4, power = 0.95)  # 36
-#' ss_anova_rm(effect = "between", f = 0.3, power = 0.90)                      # 90
+#' ss_anova_rm(effect = "within", groups = 1, measurements = 4, power = 0.95)
+#' ss_anova_rm(effect = "between", f = 0.3, power = 0.90)
 #' ss_anova_rm(effect = "interaction")
 #' @export
 ss_anova_rm <- function(f = 0.25, groups = 2, measurements = 2, rho = 0.5,
@@ -314,7 +316,7 @@ ss_anova_rm <- function(f = 0.25, groups = 2, measurements = 2, rho = 0.5,
 #' and biomedical sciences. *Behavior Research Methods*, 39(2), 175-191.
 #' \doi{10.3758/BF03193146}
 #' @examples
-#' ss_chisq(w = 0.3, df = 1)     # 2 x 2 table: N = 88
+#' ss_chisq(w = 0.3, df = 1)
 #' ss_chisq(w = 0.3, df = 5)
 #' @export
 ss_chisq <- function(w = 0.3, df = 5, alpha = 0.05, power = 0.80) {

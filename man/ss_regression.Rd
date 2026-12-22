@@ -45,7 +45,7 @@ Power is \eqn{P(F' > F_{1-\alpha}(q, N - p - 1))}, where \eqn{F'} is
 noncentral F with \eqn{\lambda = f^2 N} (Faul et al., 2009).
 }
 \examples{
-ss_regression(f2 = 0.15, predictors = 5)           # N = 92
+ss_regression(f2 = 0.15, predictors = 5)
 ss_regression(f2 = 0.0714286, predictors = 9, tested = 4, alpha = 0.01)
 }
 \references{

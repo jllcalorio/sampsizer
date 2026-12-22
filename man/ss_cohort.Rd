@@ -41,7 +41,7 @@ using the formulas of Fleiss et al. (2003) or Kelsey et al. (1996).
 }
 \examples{
 ss_cohort(rr = 2, p0 = 0.10)
-ss_cohort(p0 = 0.30, p1 = 0.20)    # a trial: 30\% vs 20\% events
+ss_cohort(p0 = 0.30, p1 = 0.20)
 }
 \references{
 Fleiss, J. L., Levin, B., & Paik, M. C. (2003). \emph{Statistical methods for

@@ -68,8 +68,8 @@ outcome rate when X = 1, or one unit above X = 0). The odds ratio is
 \eqn{OR = [p_2/(1-p_2)]/[p_1/(1-p_1)]}.
 }
 \examples{
-ss_logistic()                                   # binary X, OR = 1.5
-ss_logistic(prob_h0 = 0.05, prob_h1 = 0.10, power = 0.95)   # N = 1437
+ss_logistic()
+ss_logistic(prob_h0 = 0.05, prob_h1 = 0.10, power = 0.95)
 ss_logistic(or = 1.5, prob_h0 = 0.5, power = 0.95, x_dist = "normal")
 }
 \references{

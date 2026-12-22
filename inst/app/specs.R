@@ -38,6 +38,7 @@ TIP <- list(
   parent = "Assumed shape of the outcome for the nonparametric test (A.R.E. method). <b>min ARE</b> (0.864) is the safest choice when the shape is unknown: it gives the largest N. Normal (0.955) for roughly normal data, Laplace (1.5) for peaked, heavy-tailed data, Logistic (1.097), Uniform (1.0). <br><i>G*Power field: Parent distribution</i>",
   conf = "Confidence level of the interval, usually <b>0.95</b> (z = 1.96). 0.90 gives a smaller sample, 0.99 a larger one.",
   population = "Leave <b>empty</b> for a large population. If the population is small and known (e.g. 1,200 employees of one company), the <b>finite population correction</b> n = n₀/[1 + (n₀ − 1)/N] lowers the sample size. It matters when n₀ is more than about 5% of N.",
+  fixed_n = "When the number of participants is fixed in advance (a class, a clinic's patients, an existing data set), enter it to see the power for the effect size above (G*Power: post hoc analysis) and the smallest effect size that reaches the target power with that N (G*Power: sensitivity analysis). Use the effect size you planned for, not the one a completed study observed: such \"observed power\" only restates its p value.",
   plan_intro = "Each calculator's <b>Add to study plan</b> button adds its result here. With several planned analyses (e.g. a one-way ANOVA and a multiple regression), the study needs the <b>largest</b> of their sample sizes so that none of them is underpowered. The adjustments below are applied to that number, and the manuscript text explains every step.",
   deff = "For participants recruited in clusters (schools, clinics, hospitals, barangays) or across several centers (<b>multi-center</b> studies): people in the same cluster resemble each other, so the sample is inflated by the design effect DEFF = 1 + [(CV² + 1)m − 1] × ICC (Kish, 1965; Eldridge et al., 2006). Not needed for an individually randomized multi-center trial analysed with center as a stratification factor.",
   icc = "Intracluster (intraclass) correlation: the share of the outcome's variance that lies between centers or clusters. Typical values are 0.01–0.05 for health-services and school studies and rarely above 0.20. Use the ICC of similar multi-center or cluster studies; 0.05 is a common assumption.",
@@ -816,6 +817,60 @@ specs <- c(specs, list(
                   "Expected cell counts below 5 call for Fisher's exact test; the χ²-based N is then approximate."))
   ),
 
+  mcnemar = list(
+    id = "mcnemar", menu = CT, nav = "McNemar test (paired yes/no outcome)",
+    title = "Paired proportions: McNemar test",
+    gpower = "G*Power: Exact › Proportions: Inequality, two dependent groups (McNemar)",
+    aka = "McNemar test, McNemar's chi-square test, test of paired (dependent, correlated) proportions, matched-pairs analysis of a yes/no outcome, matched odds ratio of a 1:1 matched case-control study.",
+    when = "Use when a yes/no outcome is measured twice in the same participants (before and after, or under two conditions) or once in each member of a matched pair.",
+    inputs = list(
+      inp_tails(),
+      num("or", "Odds ratio of the discordant pairs, OR = π₁₂/π₂₁", 2,
+          "Only the pairs whose two outcomes differ count. π₁₂ = share of pairs with a yes under the treatment (or after) and a no under the standard condition (or before); π₂₁ = the reverse. OR = π₁₂/π₂₁; 1 = no effect. In a matched case-control study: pairs with only the case exposed ÷ pairs with only the control exposed. Use <b>Determine ⇒</b> with a paired 2 × 2 table. <br><i>G*Power field: Odds ratio</i>", 0, NA, 0.1),
+      num("p_disc", "Proportion of discordant pairs, π_D", 0.3,
+          "Share of all pairs whose two outcomes differ: π₁₂ + π₂₁. More discordant pairs means fewer pairs are needed. <br><i>G*Power field: Prop discordant pairs</i>", 0, 1, 0.05),
+      inp_alpha(), inp_power(),
+      sel("balance", "Alpha balancing (two-tailed test)", c("α/2 in each tail (G*Power default)" = "equal", "α/2 in the minor tail, the rest in the major tail" = "minor"), "equal",
+          "The exact test cannot use α exactly. G*Power's default gives α/2 to each tail. The alternative (O'Brien's choice) gives α/2 to the tail away from the effect and the rest of α to the other tail: a little more power. <br><i>G*Power: Options › Alpha balancing</i>",
+          cond = "input.tails == '2'")),
+    es_id = "or",
+    calc = function(v) ss_mcnemar(or = v$or, p_disc = v$p_disc, alpha = v$alpha, power = v$power, tails = tails_of(v), balance = v$balance),
+    determine = list(
+      det("tab", "Paired 2 × 2 table (counts or proportions)",
+          list(area("d_tab", "Table: treatment (or after) in rows, standard (or before) in columns; yes first", "54 8\n32 6",
+                    "Row 1: yes under the treatment, then yes/no under the standard condition. Row 2: no under the treatment. Counts or proportions of a previous study.", 2)),
+          function(v) {
+            m <- parse_table(v$d_tab)
+            if (!identical(dim(m), c(2L, 2L)) || any(m < 0)) stop("Give a 2 × 2 table of non-negative counts or proportions.", call. = FALSE)
+            if (m[1, 2] <= 0 || m[2, 1] <= 0) stop("Both kinds of discordant pairs (the off-diagonal cells) must be above 0.", call. = FALSE)
+            pd <- (m[1, 2] + m[2, 1]) / sum(m)
+            o <- m[1, 2] / m[2, 1]
+            list(value = o, set = list(p_disc = signif(pd, 6)),
+                 show = show_es("OR", o, sprintf("OR = π₁₂/π₂₁ = %s/%s; proportion of discordant pairs π_D = %s (also sent).", r4(m[1, 2]), r4(m[2, 1]), r4(pd))))
+          }),
+      det("props", "The two discordant proportions π₁₂ and π₂₁",
+          list(num("d_p12", "π₁₂: yes under the treatment, no under the standard", 0.2, NULL, 0, 1, 0.01),
+               num("d_p21", "π₂₁: no under the treatment, yes under the standard", 0.1, NULL, 0, 1, 0.01)),
+          function(v) {
+            need_pos(v$d_p12, v$d_p21)
+            if (v$d_p12 <= 0 || v$d_p21 <= 0 || v$d_p12 + v$d_p21 >= 1) stop("Both proportions must be above 0 and sum to less than 1.", call. = FALSE)
+            o <- v$d_p12 / v$d_p21
+            list(value = o, set = list(p_disc = v$d_p12 + v$d_p21),
+                 show = show_es("OR", o, sprintf("OR = π₁₂/π₂₁; π_D = π₁₂ + π₂₁ = %s (also sent).", r4(v$d_p12 + v$d_p21))))
+          })),
+    plots = c("Power curve" = "power", "Sample size by effect size" = "effect"),
+    guide = guide(
+      called = "McNemar test, McNemar's χ², test of dependent or correlated proportions, matched pairs with a binary outcome; matched (conditional) odds ratio in 1:1 matched case-control studies.",
+      look = c(paste("A paired 2 × 2 table, or the numbers who changed:", ex("12 improved, 4 worsened, 84 unchanged"), "."),
+               paste("Matched case-control studies: the pairs with only the case exposed and with only the control exposed, or the", ex("matched OR (95% CI)"), "."),
+               "Before and after percentages alone are not enough: the test uses the discordant pairs."),
+      map = list(c("Odds ratio OR", "Pairs that changed from no to yes (or treatment-yes, standard-no) ÷ pairs that changed the other way."),
+                 c("Proportion of discordant pairs", "All pairs that changed ÷ all pairs."),
+                 c("Tail(s), α, power", "Two-tailed, .05, .80.")),
+      missing = c("<b>Only the before and after proportions are reported?</b> They fix the difference π₁₂ − π₂₁ = p(after) − p(before), but not π_D, which depends on how strongly the two measurements agree; π_D is at least |p(after) − p(before)|. Take π_D from similar studies, or compute N for a few plausible values and use the largest.",
+                  "N is the number of <b>pairs</b>: participants measured twice, or matched pairs (twice as many participants)."))
+  ),
+
   # 16 --------------------------------------------------------------------------
   prop = list(
     id = "prop", menu = SV, nav = "Proportion / prevalence (Cochran)",
@@ -1012,6 +1067,7 @@ find_rows <- list(
   c("repeated measurements, 'time effect'", "rm_within"),
   c("intervention vs control measured over time, 'group × time'", "rm_inter"),
   c("cross-tabulation, 'χ²(2) = 8.4', Cramér's V", "chisq"),
+  c("yes/no outcome before and after, 'McNemar', matched pairs", "mcnemar"),
   c("survey, prevalence, 'margin of error ±5%'", "prop"),
   c("'Slovin's formula', known population", "slovin"),
   c("sensitivity and specificity", "diag"),

@@ -25,7 +25,8 @@ events in an interactive Shiny plot.}
 \item \code{"analyses"}: the sample size required by each planned analysis; the
 governing (largest) one is highlighted.
 \item \code{"steps"}: the sample size after each adjustment.
-\item \code{"strata"}: the allocation per stratum.
+\item \code{"strata"}: the allocation per stratum; strata raised to the minimum per
+stratum, or sampled in full, are highlighted and labelled.
 }
 }
 \examples{

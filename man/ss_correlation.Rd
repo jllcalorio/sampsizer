@@ -51,8 +51,8 @@ which is mathematically identical to the algorithm of Barabesi and Greco
 approximation is used when N >= 10,000.
 }
 \examples{
-ss_correlation(rho = 0.3)                  # two-tailed, power .80
-ss_correlation(rho = 0.65, rho0 = 0.60, power = 0.95)  # G*Power manual
+ss_correlation(rho = 0.3)
+ss_correlation(rho = 0.65, rho0 = 0.60, power = 0.95)
 ss_correlation(rho = 0.3, method = "spearman")
 }
 \references{

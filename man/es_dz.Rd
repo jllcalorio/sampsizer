@@ -40,7 +40,7 @@ statistic and n, or (d) a sample mean, a test value and an SD.
 }
 \examples{
 es_dz(mean_diff = 2.1, sd_diff = 4.2)
-es_dz(m1 = 0, m2 = 0.4, sd1 = 1, sd2 = 1, r = 0.55)   # 0.4216
+es_dz(m1 = 0, m2 = 0.4, sd1 = 1, sd2 = 1, r = 0.55)
 es_dz(t = 3.1, n = 30)
 }
 \references{

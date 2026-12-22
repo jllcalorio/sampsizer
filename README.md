@@ -42,7 +42,7 @@ sampsizer::run_app()
 | Correlation & regression | Pearson / Spearman / Kendall correlation · linear regression (R² ≠ 0) · hierarchical regression or single predictor (ΔR²) · logistic regression · Poisson regression · rules of thumb |
 | Means | independent-samples t test / Mann–Whitney U · paired t test / Wilcoxon signed-rank · one-sample t test |
 | ANOVA | one-way · factorial (two-way) and ANCOVA · repeated measures (within) · mixed ANOVA between effect · mixed ANOVA group × time interaction |
-| Categorical | χ² test of independence and goodness of fit |
+| Categorical | χ² test of independence and goodness of fit · McNemar test (paired yes/no outcome) |
 | Surveys | proportion / prevalence (Cochran) · mean (Cochran) · Slovin / Yamane · Krejcie & Morgan |
 | Clinical & epi | diagnostic accuracy (Buderer) · case-control · cohort / two proportions · rare diseases and events |
 | Study plan | several analyses (largest N wins) · design effect for multi-center or cluster designs · attrition · stratified allocation with a minimum per stratum · manuscript text |
@@ -59,6 +59,11 @@ ss_correlation(rho = 0.3)                         # N = 84
 ss_ttest_ind(d = 0.5)                             # 64 per group
 ss_anova_oneway(f = 0.25, groups = 4)
 ss_logistic(or = 1.5, prob_h0 = 0.2)              # binary predictor
+ss_mcnemar(or = 2, p_disc = 0.3)                  # paired yes/no outcome: N pairs
+
+x <- ss_ttest_ind(d = 0.5)
+ss_power(x, n = 100)                              # power with N = 100 (post hoc)
+ss_sensitivity(x, n = 100)                        # smallest detectable d (sensitivity)
 
 es_f(F = 4.56, df1 = 2, df2 = 87)                 # effect size from a study
 interpret_es(0.35, "d")                           # "small-to-medium"
@@ -81,21 +86,23 @@ The test file `tests/test-gpower.R` checks the results against the worked
 examples of the G*Power 3.1 manual and against published G*Power output. These
 include the exact correlation model, both multiple-regression tests, logistic
 and Poisson regression (Demidenko, Hsieh, Signorini), t tests, the A.R.E.
-method for Wilcoxon tests, and one-way, factorial and repeated-measures ANOVA.
+method for Wilcoxon tests, one-way, factorial and repeated-measures ANOVA, and
+the exact McNemar test. The case-control and cohort formulas are checked against
+the examples in OpenEpi's documentation.
 
 Power for the t, F and χ² tests is computed with the
 [pwr](https://CRAN.R-project.org/package=pwr) package (Champely, 2020):
 `pwr.t2n.test()`, `pwr.t.test()`, `pwr.f2.test()`, `pwr.anova.test()` and
-`pwr.chisq.test()`. pwr cannot reproduce G*Power in four places, so sampsizer
-uses its own code for them:
+`pwr.chisq.test()`. Where pwr cannot reproduce G*Power, sampsizer uses its own
+code:
 
 - Correlation: `pwr.r.test()` uses the Fisher z approximation (ρ = .3 gives
   N = 85). G*Power uses the exact distribution of r (N = 84).
 - R² increase, factorial ANOVA and ANCOVA: pwr's noncentrality is
   λ = f²(u + v + 1). G*Power uses λ = f²N, and the two differ when other
   predictors or factors are in the model.
-- Logistic regression, Poisson regression and repeated-measures ANOVA: pwr has no
-  procedure for them.
+- Logistic regression, Poisson regression, repeated-measures ANOVA and the
+  McNemar test: pwr has no procedure for them.
 
 Unequal groups follow G*Power's rounding rule. sampsizer finds the smallest
 total N that reaches the power at the exact allocation ratio, then rounds each
@@ -108,6 +115,9 @@ Notes:
   approximation, because G*Power has no rank-correlation procedure.
 - As in G*Power, one-way and repeated-measures ANOVA use equal group sizes, so
   N is a multiple of the number of groups.
+- The McNemar test's exact power is summed in full. G*Power stops the sum early,
+  which can lower its power in the fifth decimal place (0.839343 instead of
+  0.839357 in its manual's example).
 - For logistic regression with `r2_other > 0`, sampsizer follows the published
   G*Power equations (Demidenko with variance correction). The manual's own
   example for this case (N = 395) equals the procedure without variance

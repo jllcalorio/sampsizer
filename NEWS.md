@@ -8,7 +8,15 @@
 * G*Power 3.1 procedures: exact correlation (bivariate normal model), linear
   multiple regression (R² deviation from zero and R² increase), logistic and
   Poisson regression, t tests and their Wilcoxon counterparts (A.R.E. method),
-  one-way, factorial, repeated-measures and mixed ANOVA, ANCOVA, and χ² tests.
+  one-way, factorial, repeated-measures and mixed ANOVA, ANCOVA, χ² tests, and
+  the exact McNemar test for paired proportions (`ss_mcnemar()`, exact
+  unconditional power with both of G*Power's two-tailed alpha-balancing options).
+* `ss_power()` and `ss_sensitivity()` give the power at other sample sizes and
+  the minimum detectable effect for any power-based calculation (G*Power's post
+  hoc and sensitivity analyses). The app shows both for a sample size fixed in
+  advance.
+* Every function checks its inputs and stops with a message that names the
+  argument and its allowed range.
 * Precision-based and epidemiological formulas: Cochran (proportion, mean) with
   the finite population correction, Slovin/Yamane, Krejcie and Morgan, Buderer's
   sensitivity and specificity, case-control and cohort studies, rare events, and

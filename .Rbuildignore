@@ -8,5 +8,6 @@
 ^.*\.Rproj$
 ^\.claude$
 ^rsconnect$
+^inst/app/rsconnect$
 ^README\.Rmd$
 ^dev$

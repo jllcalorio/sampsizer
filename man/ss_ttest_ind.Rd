@@ -52,7 +52,7 @@ number reaching the target power with the groups in the exact ratio N2/N1
 (fractional group sizes), after which each group is rounded up.
 }
 \examples{
-ss_ttest_ind(d = 0.5)                     # 64 per group
+ss_ttest_ind(d = 0.5)
 ss_ttest_ind(d = 0.5, ratio = 2)
 ss_ttest_ind(d = 0.5, test = "wilcoxon", parent = "laplace")
 }

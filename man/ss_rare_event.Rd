@@ -26,7 +26,7 @@ finite population of size N with \eqn{D = pN} cases, Cannon and Roe's
 (1982) formula \eqn{n = [1 - (1 - conf)^{1/D}](N - (D - 1)/2)} is used.
 }
 \examples{
-ss_rare_event(p = 0.001)             # 2,995 (rule of three: 3,000)
+ss_rare_event(p = 0.001)
 ss_rare_event(p = 0.01, population = 500)
 }
 \references{

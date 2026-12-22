@@ -24,7 +24,7 @@ behind the popular Krejcie-Morgan table (chi-square with 1 df at the
 confidence level, P = 0.5, d = 0.05).
 }
 \examples{
-ss_krejcie_morgan(population = 1000)   # 278
+ss_krejcie_morgan(population = 1000)
 }
 \references{
 Krejcie, R. V., & Morgan, D. W. (1970). Determining sample size for

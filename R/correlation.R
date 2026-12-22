@@ -120,8 +120,8 @@
 #' analyses. *Behavior Research Methods*, 41(4), 1149-1160.
 #' \doi{10.3758/BRM.41.4.1149}
 #' @examples
-#' ss_correlation(rho = 0.3)                  # two-tailed, power .80
-#' ss_correlation(rho = 0.65, rho0 = 0.60, power = 0.95)  # G*Power manual
+#' ss_correlation(rho = 0.3)
+#' ss_correlation(rho = 0.65, rho0 = 0.60, power = 0.95)
 #' ss_correlation(rho = 0.3, method = "spearman")
 #' @export
 ss_correlation <- function(rho = 0.3, rho0 = 0, alpha = 0.05, power = 0.80,
@@ -176,15 +176,15 @@ ss_correlation <- function(rho = 0.3, rho0 = 0, alpha = 0.05, power = 0.80,
     "1-\\beta = P\\left(r \\le r_{L} \\mid \\rho_{1}, N\\right) + P\\left(r \\ge r_{U} \\mid \\rho_{1}, N\\right)",
     "N \\approx \\left( \\frac{z_{1-\\alpha/2} + z_{1-\\beta}}{z_{\\rho_1} - z_{\\rho_0}} \\right)^{2} + 3, \\qquad z_{\\rho} = \\tfrac{1}{2}\\ln\\frac{1+\\rho}{1-\\rho}"
   ) else c(
-    sprintf("N = %d + %s \\left( \\frac{z_{1-\\alpha/2} + z_{1-\\beta}}{z_{%s_1} - z_{%s_0}} \\right)^{2}",
+    sprintf("N = %d + %s \\left( \\frac{z_{1-\\alpha/2} + z_{1-\\beta}}{z_{%s} - z_{%s}} \\right)^{2}",
             if (method == "spearman") 3L else 4L,
-            if (method == "spearman") "\\left(1 + \\frac{\\rho_s^{2}}{2}\\right)" else "0.437",
-            if (method == "spearman") "\\rho" else "\\tau", if (method == "spearman") "\\rho" else "\\tau")
+            if (method == "spearman") "\\left(1 + \\frac{\\rho_{s1}^{2}}{2}\\right)" else "0.437",
+            if (method == "spearman") "\\rho_{s1}" else "\\tau_1", if (method == "spearman") "\\rho_{s0}" else "\\tau_0")
   )
   text <- if (method == "pearson") {
     "Power = P(r \u2264 r_L | \u03c1\u2081, N) + P(r \u2265 r_U | \u03c1\u2081, N), where r_L and r_U are the critical values from the exact sampling distribution of r under H\u2080; N is the smallest sample size giving the target power. Closed-form approximation: N \u2248 [(z\u2081\u208b\u03b1/\u2082 + z\u2081\u208b\u03b2) / (z(\u03c1\u2081) \u2212 z(\u03c1\u2080))]\u00b2 + 3, with Fisher's z(\u03c1) = \u00bd ln[(1 + \u03c1)/(1 \u2212 \u03c1)]."
   } else if (method == "spearman") {
-    "N = 3 + (1 + \u03c1\u209b\u00b2/2) \u00d7 [(z\u2081\u208b\u03b1/\u2082 + z\u2081\u208b\u03b2) / (z(\u03c1\u209b\u2081) \u2212 z(\u03c1\u209b\u2080))]\u00b2, with Fisher's z(\u03c1) = \u00bd ln[(1 + \u03c1)/(1 \u2212 \u03c1)] (Bonett & Wright, 2000)."
+    "N = 3 + (1 + \u03c1\u209b\u2081\u00b2/2) \u00d7 [(z\u2081\u208b\u03b1/\u2082 + z\u2081\u208b\u03b2) / (z(\u03c1\u209b\u2081) \u2212 z(\u03c1\u209b\u2080))]\u00b2, with Fisher's z(\u03c1) = \u00bd ln[(1 + \u03c1)/(1 \u2212 \u03c1)] (Bonett & Wright, 2000)."
   } else {
     "N = 4 + 0.437 \u00d7 [(z\u2081\u208b\u03b1/\u2082 + z\u2081\u208b\u03b2) / (z(\u03c4\u2081) \u2212 z(\u03c4\u2080))]\u00b2, with Fisher's z(\u03c4) = \u00bd ln[(1 + \u03c4)/(1 \u2212 \u03c4)] (Bonett & Wright, 2000)."
   }

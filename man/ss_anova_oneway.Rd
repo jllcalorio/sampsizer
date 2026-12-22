@@ -26,7 +26,7 @@ noncentral F with \eqn{\lambda = f^2 N}, \eqn{df_1 = k - 1} and
 }
 \examples{
 ss_anova_oneway(f = 0.25, groups = 5)
-ss_anova_oneway(f = 0.25, groups = 10, power = 0.95)   # N = 390
+ss_anova_oneway(f = 0.25, groups = 10, power = 0.95)
 }
 \references{
 Cohen, J. (1988). \emph{Statistical power analysis for the behavioral

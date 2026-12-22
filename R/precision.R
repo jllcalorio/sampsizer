@@ -3,12 +3,12 @@
 .zconf <- function(conf) stats::qnorm(1 - (1 - conf) / 2)
 
 .fpc <- function(n0, population) {
-  if (is.null(population) || is.na(population)) return(n0)
+  if (!.given(population)) return(n0)
   n0 / (1 + (n0 - 1) / population)
 }
 
 .chk_pop <- function(population) {
-  if (!is.null(population) && !is.na(population)) .chk(population, "population", 1, Inf, int = TRUE)
+  if (.given(population)) .chk(population, "population", 1, Inf, int = TRUE)
 }
 
 .pct <- function(x) paste0(format(signif(100 * x, 4), trim = TRUE, scientific = FALSE, drop0trailing = TRUE), "%")
@@ -39,12 +39,13 @@
 #' Lwanga, S. K., & Lemeshow, S. (1991). *Sample size determination in
 #' health studies: A practical manual*. World Health Organization.
 #' @examples
-#' ss_proportion()                              # 385
-#' ss_proportion(population = 1200)             # with finite population correction
-#' ss_proportion(p = 0.02, margin = 0.2, relative = TRUE)   # rare condition
+#' ss_proportion()
+#' ss_proportion(population = 1200)
+#' ss_proportion(p = 0.02, margin = 0.2, relative = TRUE)
 #' @export
 ss_proportion <- function(p = 0.5, margin = 0.05, conf = 0.95, population = NULL,
                           relative = FALSE) {
+  if (!isTRUE(relative) && !isFALSE(relative)) stop("`relative` must be TRUE or FALSE.", call. = FALSE)
   .chk(p, "p", 0, 1, TRUE, TRUE)
   .chk(margin, "margin", 0, if (relative) 1 else 0.5, TRUE)
   .chk(conf, "conf", 0, 1, TRUE, TRUE)
@@ -52,8 +53,8 @@ ss_proportion <- function(p = 0.5, margin = 0.05, conf = 0.95, population = NULL
   z <- .zconf(conf)
   e <- if (relative) margin * p else margin
   n0 <- z^2 * p * (1 - p) / e^2
-  fin <- !is.null(population) && !is.na(population)
-  n <- ceiling(.fpc(n0, population) - 1e-9)
+  fin <- .given(population)
+  n <- max(1, ceiling(.fpc(n0, population) - 1e-9))
   inputs <- list(`Expected proportion p` = p)
   inputs[[if (relative) "Relative precision \u03b5 (fraction of p)" else "Margin of error e"]] <- margin
   inputs[["Confidence level"]] <- conf
@@ -108,8 +109,8 @@ ss_mean <- function(sd = 10, margin = 2, conf = 0.95, population = NULL) {
   .chk_pop(population)
   z <- .zconf(conf)
   n0 <- (z * sd / margin)^2
-  fin <- !is.null(population) && !is.na(population)
-  n <- ceiling(.fpc(n0, population) - 1e-9)
+  fin <- .given(population)
+  n <- max(1, ceiling(.fpc(n0, population) - 1e-9))
   outputs <- list(z = z, "n\u2080 (infinite population)" = n0)
   if (fin) outputs[["n after finite population correction"]] <- .fpc(n0, population)
   outputs[["Sample size"]] <- n
@@ -149,7 +150,7 @@ ss_mean <- function(sd = 10, margin = 2, conf = 0.95, population = NULL) {
 #' Yamane, T. (1967). *Statistics: An introductory analysis* (2nd ed.).
 #' Harper and Row.
 #' @examples
-#' ss_slovin(population = 1000)    # 286
+#' ss_slovin(population = 1000)
 #' @export
 ss_slovin <- function(population = 1000, margin = 0.05) {
   .chk(population, "population", 1, Inf, int = TRUE)
@@ -187,7 +188,7 @@ ss_slovin <- function(population = 1000, margin = 0.05) {
 #' research activities. *Educational and Psychological Measurement*, 30(3),
 #' 607-610. \doi{10.1177/001316447003000308}
 #' @examples
-#' ss_krejcie_morgan(population = 1000)   # 278
+#' ss_krejcie_morgan(population = 1000)
 #' @export
 ss_krejcie_morgan <- function(population = 1000, margin = 0.05, p = 0.5, conf = 0.95) {
   .chk(population, "population", 1, Inf, int = TRUE)

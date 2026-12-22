@@ -66,8 +66,8 @@ reported by SPSS, which already contains the correlation among the
 measures, and \eqn{\lambda = f^2 \, df_2} (Lakens, 2013, appendix).
 }
 \examples{
-ss_anova_rm(effect = "within", groups = 1, measurements = 4, power = 0.95)  # 36
-ss_anova_rm(effect = "between", f = 0.3, power = 0.90)                      # 90
+ss_anova_rm(effect = "within", groups = 1, measurements = 4, power = 0.95)
+ss_anova_rm(effect = "between", f = 0.3, power = 0.90)
 ss_anova_rm(effect = "interaction")
 }
 \references{

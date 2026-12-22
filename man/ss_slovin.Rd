@@ -22,7 +22,7 @@ finite population (Tejada & Punzalan, 2012). It does not give the sample
 size for a hypothesis test.
 }
 \examples{
-ss_slovin(population = 1000)    # 286
+ss_slovin(population = 1000)
 }
 \references{
 Tejada, J. J., & Punzalan, J. R. B. (2012). On the misuse of Slovin's

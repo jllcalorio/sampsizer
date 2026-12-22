@@ -53,9 +53,8 @@ check published results.
 }
 \examples{
 ss_poisson()
-# G*Power manual: swimmers vs non-swimmers, one-tailed, power .95
 ss_poisson(1.3, 0.85, tails = 1, power = 0.95, x_dist = "binomial",
-           method = "signorini")                      # N = 697
+           method = "signorini")
 }
 \references{
 Demidenko, E. (2007). Sample size determination for logistic regression

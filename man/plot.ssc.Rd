@@ -22,10 +22,13 @@ events in an interactive Shiny plot.}
 }
 \description{
 \itemize{
-\item \code{"power"}: power as a function of the total sample size, for the chosen
-effect size and, in gray, Cohen's small, medium and large benchmarks
-(like G*Power's X-Y plot).
-\item \code{"effect"}: required sample size as a function of the effect size.
+\item \code{"power"}: power as a function of the total sample size, for the assumed
+effect size and, in gray, the small, medium and large benchmarks (Cohen,
+1988; Chen et al., 2010, for odds ratios), like G*Power's X-Y plot. A
+benchmark that already reaches the target power at the smallest sample
+size shown is left out.
+\item \code{"effect"}: required sample size as a function of the effect size, from
+half to three times the assumed distance from the null value.
 \item \code{"dist"}: the H0 and H1 sampling distributions with the critical value,
 alpha (H0 tail) and beta (H1 below the critical value), as in the G*Power
 main window.

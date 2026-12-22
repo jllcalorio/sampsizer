@@ -27,6 +27,9 @@ increase): \code{\link[=ss_regression]{ss_regression()}}
 \code{\link[=ss_anova_factorial]{ss_anova_factorial()}}; repeated-measures and mixed ANOVA:
 \code{\link[=ss_anova_rm]{ss_anova_rm()}}
 \item Chi-square tests (contingency tables, goodness of fit): \code{\link[=ss_chisq]{ss_chisq()}}
+\item McNemar test (paired proportions): \code{\link[=ss_mcnemar]{ss_mcnemar()}}
+\item Power at a given sample size and minimum detectable effect (post hoc and
+sensitivity analyses): \code{\link[=ss_power]{ss_power()}}, \code{\link[=ss_sensitivity]{ss_sensitivity()}}
 }
 }
 
@@ -64,11 +67,11 @@ Useful links:
 
 }
 \author{
-\strong{Maintainer}: John Lennon Calorio \email{jllcalorio@gmail.com}
+\strong{Maintainer}: John Lennon Calorio \email{jllcalorio@gmail.com} [copyright holder]
 
 Authors:
 \itemize{
-  \item John Lennon Calorio \email{jllcalorio@gmail.com}
+  \item John Lennon Calorio \email{jllcalorio@gmail.com} [copyright holder]
 }
 
 }

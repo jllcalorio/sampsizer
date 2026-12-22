@@ -47,7 +47,8 @@ hypothesis names) used in the manuscript text.}
 \item{x}{An \code{ssc_plan} object.}
 }
 \value{
-An object of class \code{ssc_plan}.
+\code{ss_plan()}: an object of class \code{ssc_plan}. \code{print()} returns \code{x}
+invisibly.
 }
 \description{
 When analyses assume equal groups (ANOVA groups or cells, mixed-design

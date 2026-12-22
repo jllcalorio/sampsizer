@@ -31,7 +31,7 @@
 #' analyses. *Behavior Research Methods*, 41(4), 1149-1160.
 #' \doi{10.3758/BRM.41.4.1149}
 #' @examples
-#' ss_regression(f2 = 0.15, predictors = 5)           # N = 92
+#' ss_regression(f2 = 0.15, predictors = 5)
 #' ss_regression(f2 = 0.0714286, predictors = 9, tested = 4, alpha = 0.01)
 #' @export
 ss_regression <- function(f2 = 0.15, predictors = 5, tested = predictors,
@@ -103,14 +103,17 @@ ss_regression <- function(f2 = 0.15, predictors = 5, tested = predictors,
 .x_dist <- function(dist, par) {
   def <- .xd_defaults[[dist]]
   if (is.null(par)) par <- def
-  if (length(par) != length(def)) stop(sprintf("`x_par` for a %s predictor needs %d value(s): %s.",
-                                               dist, length(def), paste(names(def), collapse = ", ")), call. = FALSE)
+  if (!is.numeric(par) || length(par) != length(def) || !all(is.finite(par)))
+    stop(sprintf("`x_par` for a %s predictor needs %d finite number(s): %s.",
+                 dist, length(def), paste(names(def), collapse = ", ")), call. = FALSE)
   par <- stats::setNames(as.numeric(par), names(def))
   bad <- switch(dist,
                 binomial = !(par[1] > 0 && par[1] < 1), normal = par[2] <= 0,
                 lognormal = par[2] <= 0, poisson = par[1] <= 0,
                 uniform = par[2] <= par[1], exponential = par[1] <= 0)
-  if (bad) stop("Invalid parameter(s) for the ", dist, " predictor distribution.", call. = FALSE)
+  if (bad) stop(sprintf("`x_par` for a %s predictor needs %s.", dist,
+                        switch(dist, binomial = "0 < pi < 1", normal = "sd > 0", lognormal = "sdlog > 0",
+                               poisson = "lambda > 0", uniform = "min < max", exponential = "rate > 0")), call. = FALSE)
   list(dist = dist, par = par)
 }
 
@@ -238,8 +241,8 @@ ss_regression <- function(f2 = 0.15, predictors = 5, tested = predictors,
 #' Medicine*, 17(14), 1623-1634.
 #' \doi{10.1002/(SICI)1097-0258(19980730)17:14<1623::AID-SIM871>3.0.CO;2-S}
 #' @examples
-#' ss_logistic()                                   # binary X, OR = 1.5
-#' ss_logistic(prob_h0 = 0.05, prob_h1 = 0.10, power = 0.95)   # N = 1437
+#' ss_logistic()
+#' ss_logistic(prob_h0 = 0.05, prob_h1 = 0.10, power = 0.95)
 #' ss_logistic(or = 1.5, prob_h0 = 0.5, power = 0.95, x_dist = "normal")
 #' @export
 ss_logistic <- function(or = 1.5, prob_h0 = 0.2, prob_h1 = NULL, alpha = 0.05,
@@ -396,9 +399,8 @@ ss_logistic <- function(or = 1.5, prob_h0 = 0.2, prob_h1 = NULL, alpha = 0.05,
 #' *Biometrika*, 78(2), 446-450. \doi{10.1093/biomet/78.2.446}
 #' @examples
 #' ss_poisson()
-#' # G*Power manual: swimmers vs non-swimmers, one-tailed, power .95
 #' ss_poisson(1.3, 0.85, tails = 1, power = 0.95, x_dist = "binomial",
-#'            method = "signorini")                      # N = 697
+#'            method = "signorini")
 #' @export
 ss_poisson <- function(rate_ratio = 1.3, base_rate = 0.85, exposure = 1,
                        alpha = 0.05, power = 0.80, tails = 2, r2_other = 0,
@@ -431,7 +433,9 @@ ss_poisson <- function(rate_ratio = 1.3, base_rate = 0.85, exposure = 1,
     a <- if (x_dist == "lognormal") 0.75 else 1
     c(v = v1, s = sqrt((a * v0 + (1 - a) * v1) / v1))
   }
-  pp <- parts(b1)
+  pp <- tryCatch(parts(b1), error = function(e)
+    stop("The variance of the coefficient could not be computed (", conditionMessage(e),
+         "); `rate_ratio`, `base_rate` or `x_par` may be too extreme.", call. = FALSE))
   pf <- function(n, es = rate_ratio) {
     b <- log(es)
     q <- if (isTRUE(all.equal(b, b1))) pp else parts(b)

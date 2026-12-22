@@ -27,7 +27,7 @@ with \eqn{df = (r - 1)(c - 1)}, and for the goodness-of-fit test with k
 categories, with \eqn{df = k - 1}.
 }
 \examples{
-ss_chisq(w = 0.3, df = 1)     # 2 x 2 table: N = 88
+ss_chisq(w = 0.3, df = 1)
 ss_chisq(w = 0.3, df = 5)
 }
 \references{

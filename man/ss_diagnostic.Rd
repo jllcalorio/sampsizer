@@ -48,7 +48,7 @@ unfeasible): \eqn{n_{D} = z^2 Se(1-Se)/W^2} cases and
 }
 \examples{
 ss_diagnostic()
-ss_diagnostic(prevalence = 0.01)                      # rare disease
+ss_diagnostic(prevalence = 0.01)
 ss_diagnostic(design = "case-control")
 }
 \references{

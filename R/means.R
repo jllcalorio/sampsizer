@@ -51,7 +51,7 @@
 #' Lehmann, E. L. (1975). *Nonparametrics: Statistical methods based on
 #' ranks*. Holden-Day.
 #' @examples
-#' ss_ttest_ind(d = 0.5)                     # 64 per group
+#' ss_ttest_ind(d = 0.5)
 #' ss_ttest_ind(d = 0.5, ratio = 2)
 #' ss_ttest_ind(d = 0.5, test = "wilcoxon", parent = "laplace")
 #' @export
@@ -216,8 +216,8 @@ ss_ttest_ind <- function(d = 0.5, ratio = 1, alpha = 0.05, power = 0.80,
 #' cumulative science: A practical primer for t-tests and ANOVAs.
 #' *Frontiers in Psychology*, 4, 863. \doi{10.3389/fpsyg.2013.00863}
 #' @examples
-#' ss_ttest_paired(dz = 0.5)                   # N = 34
-#' ss_ttest_one(d = 0.625, tails = 1, power = 0.95)   # N = 30
+#' ss_ttest_paired(dz = 0.5)
+#' ss_ttest_one(d = 0.625, tails = 1, power = 0.95)
 #' ss_ttest_paired(dz = 0.5, test = "wilcoxon", parent = "normal")
 #' @export
 ss_ttest_paired <- function(dz = 0.5, alpha = 0.05, power = 0.80, tails = 2,

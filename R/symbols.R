@@ -30,6 +30,8 @@
   f = c("f", "f", "Cohen's f, the SD of the means divided by the within-group SD"),
   f2 = c("f^{2}", "f\u00b2", "Cohen's f\u00b2, explained variance divided by unexplained variance"),
   w = c("w", "w", "Cohen's w"),
+  p0i = c("p_{0i}", "p\u2080\u1d62", "probability of cell i under H\u2080"),
+  p1i = c("p_{1i}", "p\u2081\u1d62", "probability of cell i under H\u2081"),
   R2 = c("R^{2}", "R\u00b2", "proportion of variance explained by the model"),
   R2_full = c("R^{2}_{full}", "R\u00b2full", "R\u00b2 of the model including the tested predictors"),
   R2_reduced = c("R^{2}_{reduced}", "R\u00b2reduced", "R\u00b2 of the model without the tested predictors"),
@@ -74,7 +76,8 @@
   r_U = c("r_U", "r_U", "upper critical correlation"),
   rho1 = c("\\rho_1", "\u03c1\u2081", "correlation under H\u2081"),
   rho0 = c("\\rho_0", "\u03c1\u2080", "correlation under H\u2080"),
-  rho_s = c("\\rho_s", "\u03c1\u209b", "Spearman's rank correlation"),
+  rho_s1 = c("\\rho_{s1}", "\u03c1\u209b\u2081", "Spearman's rank correlation under H\u2081"),
+  rho_s0 = c("\\rho_{s0}", "\u03c1\u209b\u2080", "Spearman's rank correlation under H\u2080"),
   tau1 = c("\\tau_1", "\u03c4\u2081", "Kendall's \u03c4 under H\u2081"),
   tau0 = c("\\tau_0", "\u03c4\u2080", "Kendall's \u03c4 under H\u2080"),
   z_fisher = c("z_{\\rho}", "z(\u03c1)", "Fisher's z transformation, \u00bd ln[(1 + \u03c1)/(1 \u2212 \u03c1)]"),
@@ -112,6 +115,12 @@
   P_prev = c("P", "P", "disease prevalence"),
   n_D = c("n_{D}", "n(D)", "number of diseased participants"),
   n_ND = c("n_{\\bar D}", "n(D\u0304)", "number of non-diseased participants"),
+  OR_mc = c("OR", "OR", "odds ratio of the discordant pairs, \u03c0\u2081\u2082/\u03c0\u2082\u2081"),
+  pi12 = c("\\pi_{12}", "\u03c0\u2081\u2082", "proportion of pairs with a yes under the treatment and a no under the standard condition"),
+  pi21 = c("\\pi_{21}", "\u03c0\u2082\u2081", "proportion of pairs with a no under the treatment and a yes under the standard condition"),
+  pi_D = c("\\pi_D", "\u03c0_D", "proportion of discordant pairs, \u03c0\u2081\u2082 + \u03c0\u2082\u2081"),
+  n_disc = c("n_{D}", "n_D", "number of discordant pairs"),
+  f12 = c("f_{12}", "f\u2081\u2082", "number of pairs with a yes under the treatment and a no under the standard condition"),
   n1_cases = c("n_1", "n\u2081", "number of cases"),
   n0_controls = c("n_0", "n\u2080", "number of controls"),
   n1_exposed = c("n_1", "n\u2081", "number of exposed participants"),
@@ -200,7 +209,7 @@ ss_formulas <- function(x) {
     title = "Attrition", tex = "N_{adj} = \\frac{N}{1 - d}",
     text = "N_adj = N/(1 \u2212 d), rounded up.", symbols = c("N_adj", "N", "d_attr"))))
   if (!is.null(x$allocation)) {
-    has_min <- !is.null(x$min_stratum) && !is.na(x$min_stratum)
+    has_min <- .given(x$min_stratum)
     cap <- identical(x$strata_type, "sizes")   # known stratum sizes: a stratum cannot give more than it has
     core <- "\\left\\lceil N \\times W_h \\right\\rceil"
     if (has_min) core <- paste0("\\max\\left(", core, ",\\; n_{min}\\right)")

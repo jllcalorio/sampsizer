@@ -284,7 +284,13 @@ calc_ui <- function(spec) {
                              textInput(ns("label"), NULL, placeholder = "Label (optional), e.g. H1"),
                              actionButton(ns("add"), "Add to study plan", class = "btn-sm btn-primary"))),
              card_body(uiOutput(ns("hero")), uiOutput(ns("out")), uiOutput(ns("es")), es_slider(spec, ns),
-                       uiOutput(ns("extra"))))
+                       uiOutput(ns("extra")),
+                       if ("power" %in% plot_choices(spec)) div(
+                         class = "mt-3 pt-2 border-top",
+                         div(class = "d-flex align-items-center gap-2 flex-wrap",
+                             tags$label(`for` = ns("fixed_n"), class = "mb-0", lab("Sample size fixed in advance? N =", TIP$fixed_n)),
+                             div(style = "width:9em", numericInput(ns("fixed_n"), NULL, NA, min = 1, step = 1, width = "100%"))),
+                         uiOutput(ns("fixed_out")))))
       ),
       navset_card_underline(
         nav_panel("Plots",
@@ -326,6 +332,22 @@ calc_server <- function(spec, plan) moduleServer(spec$id, function(input, output
   })
   output$es <- renderUI(es_block(res()))
   output$extra <- renderUI(if (!is.null(spec$extra)) spec$extra(res(), vals()))
+  output$fixed_out <- renderUI({
+    n <- input$fixed_n
+    r <- res()
+    if (!nz(n) || is.null(r$power_fun)) return(NULL)
+    if (n < 1 || n != round(n)) return(div(class = "small text-muted", "Enter a whole number of participants."))
+    pw <- ss_power(r, n)
+    es <- tryCatch(ss_sensitivity(r, n), error = function(e) NA_real_)
+    sym <- r$es_axis$symbol
+    f <- if (identical(r$es$type, "eta2") && is.finite(es)) sprintf(" (Cohen's f = %s)", fmt_val(signif(sqrt(es / (1 - es)), 4))) else ""
+    div(class = "small mt-1",
+        if (is.finite(pw)) HTML(sprintf("Power at N = %s: <b>%s</b>.", format(n, big.mark = ","), sprintf("%.3f", pw))) else
+          span(class = "text-muted", "Too few participants for this design."),
+        if (is.finite(pw)) HTML(if (is.finite(es)) sprintf(" Smallest effect detectable with power %s: <b>%s = %s</b>%s.",
+                                                           format(r$target), sym, fmt_val(signif(es, 4)), f) else
+          sprintf(" No effect size reaches power %s with this N.", format(r$target))))
+  })
   output$plot <- renderPlot({
     r <- res()
     tryCatch(plot(r, input$ptype, restore = FALSE), error = function(e) {
@@ -369,6 +391,7 @@ calc_server <- function(spec, plan) moduleServer(spec$id, function(input, output
       for (s in pi) if (s$type != "note") update_any(pi, session, s$id, if (s$type == "sel") s$selected else s$value)
     }
     updateTextInput(session, "label", value = "")
+    updateNumericInput(session, "fixed_n", value = NA)
     updateRadioButtons(session, "ptype", selected = plot_choices(spec)[[1]])
     showNotification("Inputs reset to their defaults.", type = "message")
   })
@@ -435,9 +458,9 @@ plan_ui <- function() {
       card(card_header("3 · Target sample size"),
            card_body(uiOutput("plan_hero"), uiOutput("plan_steps"), uiOutput("plan_alloc"),
                      navset_underline(
-                       nav_panel("By analysis", plotOutput("plan_plot1", height = "300px")),
-                       nav_panel("Adjustment steps", plotOutput("plan_plot2", height = "300px")),
-                       nav_panel("Strata", plotOutput("plan_plot3", height = "320px"))))),
+                       nav_panel("By analysis", plotOutput("plan_plot1", height = "auto")),
+                       nav_panel("Adjustment steps", plotOutput("plan_plot2", height = "auto")),
+                       nav_panel("Strata", plotOutput("plan_plot3", height = "auto"))))),
       card(card_header("4 · Manuscript text: Sample size calculation"),
            card_body(checkboxGroupInput("ms_parts", NULL, c("Calculation details" = "details", "Formulas" = "formulas",
                                                           "References" = "references"),
@@ -506,15 +529,20 @@ plan_server <- function(input, output, session, plan) {
                                           tags$th(class = "ss-num", "n"), tags$th("Note"))),
                        tags$tbody(lapply(seq_len(nrow(a)), function(i) tags$tr(
                          tags$td(a$stratum[i]), tags$td(class = "ss-num", sprintf("%.1f%%", 100 * a$share[i])),
-                         tags$td(class = "ss-num", sprintf("%.1f", a$proportional[i])), tags$td(class = "ss-num", tags$b(a$n[i])),
+                         tags$td(class = "ss-num", sprintf("%.1f", a$proportional[i])), tags$td(class = "ss-num", tags$b(format(a$n[i], big.mark = ","))),
                          tags$td(class = "small", a$note[i])))),
                        tags$tfoot(tags$tr(tags$th("Total"), tags$th(class = "ss-num", sprintf("%.1f%%", 100 * sum(a$share))),
                                           tags$th(class = "ss-num", sprintf("%.1f", sum(a$proportional))),
                                           tags$th(class = "ss-num", format(sum(a$n), big.mark = ",")), tags$th("")))))
   })
-  output$plan_plot1 <- renderPlot(plot(obj(), "analyses"), res = 110)
-  output$plan_plot2 <- renderPlot(plot(obj(), "steps"), res = 110)
-  output$plan_plot3 <- renderPlot(plot(obj(), "strata"), res = 110)
+  # bar charts grow with their number of bars, so two-line labels never crowd each other
+  bars_h <- function(k) max(260, 180 + 46 * k)
+  output$plan_plot1 <- renderPlot(plot(obj(), "analyses"), res = 110, height = function() bars_h(length(obj()$calcs)))
+  output$plan_plot2 <- renderPlot(plot(obj(), "steps"), res = 110, height = function() bars_h(nrow(obj()$steps)))
+  output$plan_plot3 <- renderPlot(plot(obj(), "strata"), res = 110, height = function() {
+    x <- obj()
+    bars_h(if (is.null(x$allocation)) nrow(x$steps) else nrow(x$allocation))
+  })
   ms <- function(...) manuscript_text(obj(), details = "details" %in% input$ms_parts,
                                       formulas = "formulas" %in% input$ms_parts,
                                       references = "references" %in% input$ms_parts, ...)

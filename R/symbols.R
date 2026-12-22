@@ -115,6 +115,11 @@
   P_prev = c("P", "P", "disease prevalence"),
   n_D = c("n_{D}", "n(D)", "number of diseased participants"),
   n_ND = c("n_{\\bar D}", "n(D\u0304)", "number of non-diseased participants"),
+  AUC = c("AUC", "AUC", "expected area under the ROC curve"),
+  V_auc = c("V(AUC)", "V(AUC)", "variance of the estimated AUC per diseased participant (binormal model)"),
+  a_bin = c("a", "a", "binormal separation parameter of the ROC curve"),
+  R_ratio = c("R", "R", "number of non-diseased participants per diseased participant"),
+  Phi_inv = c("\\Phi^{-1}", "\u03a6\u207b\u00b9", "inverse of the standard normal distribution function"),
   OR_mc = c("OR", "OR", "odds ratio of the discordant pairs, \u03c0\u2081\u2082/\u03c0\u2082\u2081"),
   pi12 = c("\\pi_{12}", "\u03c0\u2081\u2082", "proportion of pairs with a yes under the treatment and a no under the standard condition"),
   pi21 = c("\\pi_{21}", "\u03c0\u2082\u2081", "proportion of pairs with a no under the treatment and a yes under the standard condition"),
@@ -142,7 +147,8 @@
   n_h = c("n_h", "n\u2095", "sample size of stratum h"),
   W_h = c("W_h", "W\u2095", "share of stratum h in the population"),
   N_h = c("N_h", "N\u2095", "population size of stratum h"),
-  n_min = c("n_{min}", "n_min", "minimum sample size per stratum")
+  n_min = c("n_{min}", "n_min", "minimum sample size per stratum"),
+  S_h = c("S_h", "S\u2095", "standard deviation of the outcome in stratum h")
 )
 
 # Merge the symbols of several formula blocks. A symbol with one meaning is
@@ -211,16 +217,19 @@ ss_formulas <- function(x) {
   if (!is.null(x$allocation)) {
     has_min <- .given(x$min_stratum)
     cap <- identical(x$strata_type, "sizes")   # known stratum sizes: a stratum cannot give more than it has
-    core <- "\\left\\lceil N \\times W_h \\right\\rceil"
+    ney <- !is.null(x$allocation$neyman)
+    core <- if (ney) "\\left\\lceil N \\times \\frac{W_h S_h}{\\sum_h W_h S_h} \\right\\rceil" else "\\left\\lceil N \\times W_h \\right\\rceil"
     if (has_min) core <- paste0("\\max\\left(", core, ",\\; n_{min}\\right)")
     if (cap) core <- paste0("\\min\\left(N_h,\\; ", core, "\\right)")
     blocks <- c(blocks, list(list(
-      title = "Stratified (proportional) allocation",
+      title = if (ney) "Stratified (Neyman) allocation" else "Stratified (proportional) allocation",
       tex = paste0("n_h = ", core, if (cap) ", \\qquad W_h = \\frac{N_h}{\\sum_h N_h}"),
-      text = paste0("n\u2095 = \u2308N \u00d7 W\u2095\u2309", if (cap) " with W\u2095 = N\u2095/\u03a3N\u2095",
+      text = paste0(if (ney) "n\u2095 = \u2308N \u00d7 W\u2095S\u2095/\u03a3W\u2095S\u2095\u2309 (Neyman allocation; Cochran, 1977)" else "n\u2095 = \u2308N \u00d7 W\u2095\u2309",
+                    if (cap) " with W\u2095 = N\u2095/\u03a3N\u2095",
                     if (has_min) ", raised to the minimum per stratum (n_min)",
-                    if (cap) ", and at most the stratum's population N\u2095 (census)", "."),
-      symbols = c("n_h", "N", "W_h", if (has_min) "n_min", if (cap) "N_h"))))
+                    if (cap) ", and at most the stratum's population N\u2095 (census)",
+                    if (cap && ney) ", its surplus going to the other strata", "."),
+      symbols = c("n_h", "N", "W_h", if (ney) "S_h", if (has_min) "n_min", if (cap) "N_h"))))
   }
   sy <- .glossary(blocks)
   latex <- c(unlist(lapply(blocks, function(b) c(paste0("\\noindent\\textbf{", .tex_text(b$title), "}"),

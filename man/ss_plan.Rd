@@ -15,6 +15,7 @@ ss_plan(
   strata = NULL,
   strata_type = c("sizes", "props"),
   min_stratum = NULL,
+  strata_sd = NULL,
   labels = NULL
 )
 
@@ -41,6 +42,9 @@ within centers or clusters; \code{NULL} for no clustering.}
 
 \item{min_stratum}{Optional minimum sample size per stratum.}
 
+\item{strata_sd}{Optional standard deviations of the outcome in the strata,
+in the order of \code{strata}, for Neyman (optimum) allocation (Cochran, 1977).}
+
 \item{labels}{Optional character labels for the analyses (for example
 hypothesis names) used in the manuscript text.}
 
@@ -64,8 +68,9 @@ When a study has several planned analyses, the sample size is the largest
 requirement among them, so that no analysis is underpowered. The governing
 sample size is then adjusted, in this order, for (1) clustering in
 multi-center or cluster designs (design effect), (2) attrition,
-non-response or dropout, and (3) stratified (proportional) allocation with
-an optional minimum per stratum. The finite population correction belongs
+non-response or dropout, and (3) stratified allocation (proportional, or
+Neyman when the stratum standard deviations are given; see
+\code{\link[=allocate_strata]{allocate_strata()}}) with an optional minimum per stratum. The finite population correction belongs
 to the precision-based formulas and is set in those calculations (see
 \code{\link[=ss_proportion]{ss_proportion()}}).
 

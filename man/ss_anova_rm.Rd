@@ -11,7 +11,7 @@ ss_anova_rm(
   rho = 0.5,
   epsilon = 1,
   effect = c("within", "between", "interaction"),
-  es_spec = c("gpower", "spss"),
+  es_spec = c("gpower", "spss", "cohen"),
   alpha = 0.05,
   power = 0.8
 )
@@ -24,16 +24,16 @@ within-subjects design).}
 
 \item{measurements}{Number of measurements (repetitions), m (default 2).}
 
-\item{rho}{Correlation among the repeated measures (default 0.5; not
-used when \code{es_spec = "spss"}).}
+\item{rho}{Correlation among the repeated measures (default 0.5; used
+only when \code{es_spec = "gpower"}).}
 
 \item{epsilon}{Nonsphericity correction (Greenhouse-Geisser) epsilon,
 between 1/(m - 1) and 1 (default 1; not used for between effects).}
 
 \item{effect}{\code{"within"}, \code{"between"} or \code{"interaction"}.}
 
-\item{es_spec}{Effect size specification: \code{"gpower"} (G*Power default) or
-\code{"spss"}.}
+\item{es_spec}{Effect size specification: \code{"gpower"} (G*Power default),
+\code{"spss"} or \code{"cohen"}.}
 
 \item{alpha}{Significance level.}
 
@@ -55,15 +55,22 @@ interaction" (group x time; mixed / split-plot ANOVA).
 }
 }
 \details{
-With the G*Power default effect size specification (\code{es_spec = "gpower"}),
+With the G\emph{Power default effect size specification (\code{es_spec = "gpower"}),
 \eqn{\lambda = f^2 N m \epsilon/(1 - \rho)} for within and interaction effects
 (\eqn{df_1 = (m - 1)\epsilon} or \eqn{(k - 1)(m - 1)\epsilon},
 \eqn{df_2 = (N - k)(m - 1)\epsilon}) and
 \eqn{\lambda = f^2 N m/(1 + (m - 1)\rho)} for between effects
 (\eqn{df_1 = k - 1}, \eqn{df_2 = N - k}) (Faul et al., 2007).
-With \code{es_spec = "spss"} ("as in SPSS"), f comes from a partial eta-squared
-reported by SPSS, which already contains the correlation among the
-measures, and \eqn{\lambda = f^2 \, df_2} (Lakens, 2013, appendix).
+The other two specifications take f from a partial eta-squared as SPSS
+reports it, which already contains the correlation among the measures, so
+\code{rho} is not used: \code{es_spec = "spss"} ("as in SPSS") gives
+\eqn{\lambda = f^2 \, df_2} and \code{es_spec = "cohen"} ("as in Cohen (1988)",
+the option G}Power recommends) gives \eqn{\lambda = f^2 N \epsilon}, or
+\eqn{f^2 N} for between effects (Lakens, 2013). The degrees of freedom are
+the same under all three. For within and interaction effects with three or
+more measurements, "as in Cohen (1988)" needs more participants than "as in
+SPSS", because \eqn{df_2} grows with \eqn{m - 1} and N does not; otherwise
+the two give nearly the same N.
 }
 \examples{
 ss_anova_rm(effect = "within", groups = 1, measurements = 4, power = 0.95)

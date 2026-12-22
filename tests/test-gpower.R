@@ -58,9 +58,13 @@ x <- ss_anova_oneway(0.25, 10, power = 0.95)
 stopifnot(x$n == 390, near(x$power, 0.952363, 1e-6), ss_anova_oneway(0.25, 3)$n == 159)
 stopifnot(ss_anova_factorial(0.1, 8, 30, power = 0.95)$n == 2283,
           near(ss_anova_factorial(0.2450722, 4, 36)$power_fun(108), 0.475635, 1e-6))
-# "as in SPSS" (lambda = f^2 df2) is more conservative than "as in Cohen" (N = 8) for Lakens's
-# (2013) example: partial eta-squared .71, two measurements, power .95
-stopifnot(ss_anova_rm(sqrt(0.71 / 0.29), 1, 2, es_spec = "spss", power = 0.95)$n == 9)
+# Lakens (2013): partial eta-squared .71, two measurements, power .95 gives N = 8 in G*Power "as in
+# Cohen (1988)"; "as in SPSS" (lambda = f^2 df2) gives 9. G*Power "as in Cohen" gives N = 47 for
+# partial eta-squared .256 with three measurements (lambda = f^2 N, not f^2 df2, which gives 25).
+stopifnot(ss_anova_rm(sqrt(0.71 / 0.29), 1, 2, es_spec = "spss", power = 0.95)$n == 9,
+          ss_anova_rm(sqrt(0.71 / 0.29), 1, 2, es_spec = "cohen", power = 0.95)$n == 8,
+          ss_anova_rm(sqrt(0.256 / 0.744), 1, 3, es_spec = "cohen", power = 0.95)$n == 47,
+          ss_anova_rm(sqrt(0.256 / 0.744), 1, 3, es_spec = "spss", power = 0.95)$n == 25)
 stopifnot(ss_anova_rm(0.10, 1, 4, 0.2, power = 0.99)$n == 472,
           ss_anova_rm(0.25, 1, 4, 0.5, power = 0.95)$n == 36,
           ss_anova_rm(0.22, 3, 3, 0.5)$n == 36,
@@ -69,6 +73,10 @@ stopifnot(ss_anova_rm(0.10, 1, 4, 0.2, power = 0.99)$n == 472,
 # Chi-square, precision formulas and epidemiology
 stopifnot(ss_chisq(0.3, 1)$n == 88, ss_proportion()$n == 385, ss_slovin(1000)$n == 286,
           ss_krejcie_morgan(1000)$n == 278, ss_diagnostic()$n == 692, ss_rare_event(0.001)$n == 2995)
+# AUC with CI half-width W, per group of diseased and non-diseased: Hajian-Tilaki (2014), Table 5
+auc <- function(a, w) ss_diagnostic(auc = a, precision = w, design = "case-control")$groups[[1]]
+stopifnot(auc(0.60, 0.03) == 665, auc(0.98, 0.03) == 42, auc(0.60, 0.05) == 240, auc(0.95, 0.05) == 50,
+          ss_diagnostic(auc = 0.8, prevalence = 0.5)$n == 2 * auc(0.8, 0.05))
 # Case-control and cohort studies, Kelsey / Fleiss / Fleiss with continuity correction (OpenEpi
 # documentation); with 2 controls per case the controls come from the unrounded number of cases
 g <- function(fun, ...) vapply(c("kelsey", "fleiss", "fleiss_cc"), function(m) fun(..., method = m)$groups, c(0, 0))
@@ -97,6 +105,9 @@ stopifnot(near(ss_power(x, 128), 0.8014596, 1e-6), near(e[1], 0.4990692, 1e-6),
           near(x$power_fun(200, e[2]), 0.80, 1e-8), ss_sensitivity(ss_case_control(or = 0.5), 300) < 1,
           is.na(ss_sensitivity(ss_logistic(or = 0.6), 100)), ss_sensitivity(a, a$n) < 10,
           near(a$power_fun(a$n, ss_sensitivity(a, a$n)), 0.80, 1e-8))
+# past that peak the result carries a note (Hauck & Donner, 1977), also in the manuscript text
+stopifnot(!is.null(a$note), grepl("Hauck & Donner, 1977", manuscript_text(a), fixed = TRUE),
+          is.null(ss_logistic(or = 3)$note))
 
 # Effect sizes, interpretation, plan and allocation
 stopifnot(near(es_dz(m1 = 0, m2 = 0.4, sd1 = 1, sd2 = 1, r = 0.55), 0.421637, 1e-6),
@@ -110,6 +121,12 @@ stopifnot(p$governing == 1, p$steps$n[2] == 225, sum(p$allocation$n) == p$n,
 # a stratum smaller than the minimum is taken in full (census), and the formula says so
 stopifnot(allocate_strata(100, sizes = c(A = 500, B = 8), min_n = 10)$n == c(99, 8),
           grepl("\\min\\left(N_h", tail(ss_formulas(p)$blocks, 1)[[1]]$tex, fixed = TRUE))
+# Neyman allocation n_h ~ N_h S_h (Cochran, 1977): 385 x (12000, 9600, 3000, 1600)/26200, rounded up;
+# a stratum allocated more than it has is taken in full and its surplus goes to the others
+pn <- ss_plan(ss_anova_oneway(), strata = c(A = 1200, B = 800, C = 150, D = 40), strata_sd = c(10, 12, 20, 40))
+stopifnot(allocate_strata(385, sizes = c(A = 1200, B = 800, C = 150, D = 40), sd = c(10, 12, 20, 40))$n == c(177, 142, 45, 24),
+          allocate_strata(100, sizes = c(A = 1000, B = 20), sd = c(1, 50))$n == c(80, 20),
+          sum(pn$allocation$n) == pn$n, pn$n %% 5 == 0, grepl("Neyman", manuscript_text(pn)))
 
 # Final N divides into equal groups after every adjustment; paired designs count pairs
 ok <- function(p, g) p$n %% g == 0 && sum(p$groups) == p$n && (is.null(p$allocation) || sum(p$allocation$n) == p$n)
@@ -150,11 +167,13 @@ calcs <- c(lapply(fns, function(f) do.call(f, list())),
            list(ss_correlation(method = "kendall"), ss_correlation(0.65, 0.6), ss_regression(tested = 2),
                 ss_logistic(method = "hsieh"), ss_poisson(method = "signorini"), ss_ttest_ind(test = "wilcoxon"),
                 ss_anova_factorial(covariates = 2), ss_anova_rm(effect = "interaction"), ss_anova_rm(es_spec = "spss"),
+                ss_anova_rm(effect = "between", es_spec = "cohen"),
                 ss_proportion(relative = TRUE, population = 500), ss_rule_of_thumb(type = "epv"),
-                ss_cohort(method = "kelsey"), ss_rare_event(0.01, population = 500)))
+                ss_cohort(method = "kelsey"), ss_rare_event(0.01, population = 500), ss_diagnostic(auc = 0.8),
+                ss_diagnostic(auc = 0.8, design = "case-control")))
 keys <- c(unlist(lapply(calcs, `[[`, "symbols")),
           unlist(lapply(ss_formulas(ss_plan(ss_anova_oneway(), icc = 0.05, cluster_size = 10, attrition = 0.1,
-                                            strata = c(A = 100, B = 50), min_stratum = 20))$blocks, `[[`, "symbols")))
+                                            strata = c(A = 100, B = 50), min_stratum = 20, strata_sd = c(3, 4)))$blocks, `[[`, "symbols")))
 stopifnot(all(keys %in% names(sampsizer:::.sym)))
 
 # Invalid inputs stop with a message instead of returning nonsense
@@ -162,4 +181,4 @@ err <- function(expr) inherits(tryCatch(expr, error = function(e) e), "error")
 stopifnot(err(ss_ttest_ind(d = -0.5)), err(ss_correlation(rho = 0.3, rho0 = 0.3)), err(ss_mcnemar(or = 1)),
           err(ss_plan(ss_ttest_ind(), attrition = 1)), err(ss_plan(ss_ttest_ind(), labels = 1)),
           err(es_or(p0 = 0, p1 = 0.2)), err(ss_power(ss_proportion(), 100)), err(ss_power(x, 10.5)),
-          err(allocate_strata(100, sizes = c(A = 10.5, B = 20))))
+          err(allocate_strata(100, sizes = c(A = 10.5, B = 20))), err(allocate_strata(100, sizes = c(A = 10, B = 20), sd = 1)))

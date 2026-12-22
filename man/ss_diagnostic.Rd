@@ -2,7 +2,7 @@
 % Please edit documentation in R/epidemiology.R
 \name{ss_diagnostic}
 \alias{ss_diagnostic}
-\title{Sample size for diagnostic accuracy (sensitivity and specificity)}
+\title{Sample size for diagnostic accuracy (sensitivity, specificity or AUC)}
 \usage{
 ss_diagnostic(
   sens = 0.9,
@@ -10,13 +10,16 @@ ss_diagnostic(
   prevalence = 0.2,
   precision = 0.05,
   conf = 0.95,
-  design = c("prospective", "case-control")
+  design = c("prospective", "case-control"),
+  auc = NULL
 )
 }
 \arguments{
-\item{sens}{Expected sensitivity (default 0.90).}
+\item{sens}{Expected sensitivity (default 0.90); not used when \code{auc} is
+given.}
 
-\item{spec}{Expected specificity (default 0.85).}
+\item{spec}{Expected specificity (default 0.85); not used when \code{auc} is
+given.}
 
 \item{prevalence}{Disease prevalence in the target population (default
 0.20); not used by the case-control design.}
@@ -26,13 +29,18 @@ ss_diagnostic(
 \item{conf}{Confidence level (default 0.95).}
 
 \item{design}{\code{"prospective"} or \code{"case-control"}.}
+
+\item{auc}{Expected area under the ROC curve, between 0 and 1. If given,
+the sample size is for estimating the AUC instead of Se and Sp.}
 }
 \value{
 An object of class \code{ssc}.
 }
 \description{
 Buderer's (1996) method for estimating sensitivity (Se) and specificity
-(Sp) with a confidence interval of half-width W.
+(Sp) with a confidence interval of half-width W, or, when \code{auc} is given,
+the sample size for estimating the area under the ROC curve (AUC) with a
+confidence interval of half-width W (Hajian-Tilaki, 2014).
 }
 \details{
 \itemize{
@@ -45,11 +53,19 @@ separately, useful for rare diseases where a prevalence-based N is
 unfeasible): \eqn{n_{D} = z^2 Se(1-Se)/W^2} cases and
 \eqn{n_{\bar D} = z^2 Sp(1-Sp)/W^2} non-cases (Hajian-Tilaki, 2014).
 }
+
+For the AUC, \eqn{n_D = z^2 V(AUC)/W^2} diseased participants, with the
+binormal variance \eqn{V(AUC) = 0.0099 e^{-a^2/2}[(5a^2 + 8) + (a^2 + 8)/R]},
+\eqn{a = 1.414\,\Phi^{-1}(AUC)} and R non-diseased participants per
+diseased participant (Hajian-Tilaki, 2014). The prospective design has
+\eqn{R = (1 - P)/P} and \eqn{N = n_D/P}; the case-control design recruits
+equal numbers (\eqn{R = 1}, \eqn{N = 2 n_D}), as in Hajian-Tilaki's tables.
 }
 \examples{
 ss_diagnostic()
 ss_diagnostic(prevalence = 0.01)
 ss_diagnostic(design = "case-control")
+ss_diagnostic(auc = 0.80, precision = 0.05)
 }
 \references{
 Buderer, N. M. F. (1996). Statistical methodology: I. Incorporating the

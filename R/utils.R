@@ -104,16 +104,16 @@
                  groups = NULL, method = NULL, formula = NULL, sentence = NULL,
                  refs = NULL, power_fun = NULL, dist = NULL, curve = NULL,
                  target = NA_real_, precision = FALSE, es_axis = NULL, plot_fun = NULL,
-                 symbols = NULL) {
+                 symbols = NULL, note = NULL) {
   structure(list(
     test = test, name = name, method = method, inputs = inputs,
     outputs = outputs, n = n, power = power, es = es, groups = groups,
     formula = formula, sentence = sentence,
-    refs = unique(c(refs, .cited(c(sentence, formula$text, method)))),
+    refs = unique(c(refs, .cited(c(sentence, formula$text, method, note)))),
     power_fun = power_fun, dist = dist, curve = curve, target = target,
     precision = precision,
     es_axis = if (is.null(es_axis) && !is.null(es)) .axis(es$symbol, es$value) else es_axis,
-    plot_fun = plot_fun, symbols = symbols
+    plot_fun = plot_fun, symbols = symbols, note = note
   ), class = "ssc")
 }
 
@@ -170,6 +170,7 @@ print.ssc <- function(x, ...) {
           paste0(lab$label, " (", lab$source, ")", collapse = "; "), "\n",
           sep = "")
   }
+  if (!is.null(x$note)) cat("\n", paste(strwrap(paste("Note:", x$note), 0.9 * getOption("width")), collapse = "\n"), "\n", sep = "")
   invisible(x)
 }
 

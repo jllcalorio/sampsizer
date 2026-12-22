@@ -46,7 +46,8 @@ TIP <- list(
   k = "Use when the number of centers is fixed (e.g. 8 participating hospitals). The app then computes how many participants each center needs: m = N(1 − ICC)/[k − N(1 + CV²)ICC] (Hemming et al., 2011). With too few centers the target cannot be reached and the app shows the minimum number.",
   cv = "Variation in center sizes: SD of the cluster sizes ÷ their mean. 0 = equal sizes. Unequal sizes inflate the design effect; values of 0.4–0.7 are common when sites differ in size (Eldridge et al., 2006).",
   attr = "Inflates the sample for people who drop out, refuse or return unusable data: <b>N ÷ (1 − rate)</b>. Note that N × (1 + rate) under-corrects. Use the dropout or non-response rate of similar studies; 10–20% is common.",
-  strata = "Distributes the final sample over subgroups (grade levels, departments, municipalities) in proportion to their size, <b>after</b> all other adjustments. Each stratum is rounded up, so the total can end slightly higher.",
+  strata = "Distributes the final sample over subgroups (grade levels, departments, municipalities) in proportion to their size, <b>after</b> all other adjustments, or by Neyman allocation (tick it below). Each stratum is rounded up, so the total can end slightly higher.",
+  neyman = "Neyman (optimum) allocation gives each stratum a share proportional to its size × the standard deviation of the main outcome in it, n<sub>h</sub> = N·W<sub>h</sub>S<sub>h</sub>/ΣW<sub>h</sub>S<sub>h</sub> (Cochran, 1977): more variable strata get more participants, which makes the overall estimate more precise for the same N. Add the SD as a third column, e.g. <code>Grade 7, 300, 12</code>; SDs from a pilot or earlier survey are fine, and only their ratios matter. A stratum that would receive more than its population is sampled in full and its surplus goes to the others.",
   strata_tbl = "One stratum per line as <b>name, value</b>, e.g. <code>Grade 7, 300</code>. Values are population counts or percentages, as chosen above. You can paste two columns from a spreadsheet.",
   min_stratum = "Optional. Strata whose proportional share is smaller receive at least this many participants (e.g. 10), so every subgroup can be described. Leave empty for purely proportional allocation. Because it is applied last, the total sample can increase."
 )
@@ -673,8 +674,9 @@ specs <- list(
 rm_spec <- function(effect, id, nav, title, gpower, aka, when, groups) {
   inputs <- list(
     sel("es_spec", "Effect size specification", c("As in SPSS: partial η² as articles report it" = "spss",
+                                                   "As in Cohen (1988): partial η², λ from N (G*Power's recommendation)" = "cohen",
                                                    "As in G*Power 3.0 (correlation entered separately)" = "gpower"), "spss",
-        "<b>As in SPSS</b>: use for a partial η² reported in a repeated-measures ANOVA (SPSS, jamovi, JASP); it already contains the correlation among the measures, so ρ is not used (Lakens, 2013). <b>As in G*Power 3.0</b> (G*Power's own default): the effect is defined from the means and the SD of the scores, f = SD of the means ÷ SD of the scores and η² = f²/(1 + f²), with the correlation entered separately. Entering an SPSS partial η² there understates N. <br><i>G*Power: Options › Effect size specification</i>"),
+        "<b>As in SPSS</b>: use for a partial η² reported in a repeated-measures ANOVA (SPSS, jamovi, JASP); it already contains the correlation among the measures, so ρ is not used (Lakens, 2013). <b>As in Cohen (1988)</b> (marked 'recommended' in G*Power): also takes the partial η² as reported, but λ = f²·N instead of f² × error df. For between effects, or with two measurements, N is about the same as As in SPSS (8 vs 9 in Lakens's example); for within and interaction effects with three or more measurements N is larger, because the error df grow with m − 1 and N does not. <b>As in G*Power 3.0</b> (G*Power's own default): the effect is defined from the means and the SD of the scores, f = SD of the means ÷ SD of the scores and η² = f²/(1 + f²), with the correlation entered separately. Entering an SPSS partial η² there understates N. <br><i>G*Power: Options › Effect size specification</i>"),
     inp_eta2("Effect size, partial η²"),
     inp_alpha(), inp_power(),
     num("groups", "Number of groups, k", groups, "Number of independent groups (between-subjects levels). 1 for a design where everyone receives every condition. <br><i>G*Power field: Number of groups</i>", if (effect == "within") 1 else 2, step = 1),
@@ -693,7 +695,7 @@ rm_spec <- function(effect, id, nav, title, gpower, aka, when, groups) {
                                    epsilon = if (effect == "between") 1 else v$epsilon, effect = effect,
                                    es_spec = v$es_spec, alpha = v$alpha, power = v$power),
     determine = list(
-      det_F(function(v) list(es_spec = "spss")), det_f(list(es_spec = "gpower")),
+      det_F(function(v) list(es_spec = function(cur) if (identical(cur, "cohen")) cur else "spss")), det_f(list(es_spec = "gpower")),
       det("means", "Means and SD (G*Power 3.0 definition)",
           list(area("d_means", "Means", switch(effect, within = "10, 12, 13", between = "10, 12", interaction = "10, 12, 13\n10, 10.5, 11"), mean_help, 3),
                num("d_sd", "Common SD of the scores", 5, "SD within each measurement (pooled).", 0, step = 0.1)),
@@ -745,7 +747,7 @@ rm_spec <- function(effect, id, nav, title, gpower, aka, when, groups) {
                  c("Number of measurements", "Time points or conditions per participant."),
                  c("Corr among rep measures", "Correlation between repeated measurements (0.5 if unknown; state it)."),
                  c("Nonsphericity correction ε", "1, or a Greenhouse–Geisser ε from a similar study.")),
-      missing = c("<b>SPSS partial η² and G*Power's effect size are not the same for repeated measures.</b> SPSS's ηp² already includes the correlation among measures. Keep <b>As in SPSS</b> (the default here), or convert it with Determine ⇒ (Lakens, 2013). Plugging an SPSS ηp² into the G*Power 3.0 option with ρ = .5 overstates the effect and understates N.",
+      missing = c("<b>SPSS partial η² and G*Power's effect size are not the same for repeated measures.</b> SPSS's ηp² already includes the correlation among measures. Keep <b>As in SPSS</b> (the default here) or <b>As in Cohen (1988)</b>, or convert it with Determine ⇒ (Lakens, 2013). Plugging an SPSS ηp² into the G*Power 3.0 option with ρ = .5 overstates the effect and understates N.",
                   "As in G*Power, groups are of equal size, so N is a multiple of the number of groups.")))
 }
 specs$rm_within <- rm_spec("within", "rm_within", "Repeated-measures ANOVA (within-subjects)",
@@ -949,22 +951,27 @@ specs <- c(specs, list(
 
   # 20 --------------------------------------------------------------------------
   diag = list(
-    id = "diag", menu = EP, nav = "Diagnostic accuracy (sensitivity & specificity)",
-    title = "Diagnostic accuracy: sensitivity and specificity (Buderer, 1996)",
+    id = "diag", menu = EP, nav = "Diagnostic accuracy (sensitivity, specificity, AUC)",
+    title = "Diagnostic accuracy: sensitivity and specificity or AUC",
     gpower = "Not in G*Power — Buderer (1996); Hajian-Tilaki (2014)",
-    aka = "Diagnostic accuracy study, validation of a screening test, sensitivity and specificity estimation (STARD).",
-    when = "Use to estimate a test's sensitivity and specificity with a chosen confidence-interval width. For <b>rare diseases</b>, a prevalence-based (prospective) sample becomes huge: recruit cases and non-cases separately (case-control design).",
+    aka = "Diagnostic accuracy study, validation of a screening test, sensitivity and specificity estimation, ROC analysis (STARD).",
+    when = "Use to estimate a test's sensitivity and specificity, or the area under its ROC curve (AUC), with a chosen confidence-interval width. For <b>rare diseases</b>, a prevalence-based (prospective) sample becomes huge: recruit cases and non-cases separately (case-control design).",
     inputs = list(
+      sel("measure", "What to estimate", c("Sensitivity and specificity (Buderer, 1996)" = "sesp", "Area under the ROC curve, AUC (Hajian-Tilaki, 2014)" = "auc"), "sesp",
+          "<b>Sensitivity and specificity</b>: for a test with a positive/negative result. <b>AUC</b>: for a test with a continuous or ordinal result (a score, a biomarker level), summarised by the area under its ROC curve; the variance comes from the binormal model (Hajian-Tilaki, 2014)."),
       sel("design", "Recruitment design", c("Prospective (uses prevalence)" = "prospective", "Case-control (separate recruitment)" = "case-control"), "prospective",
           "<b>Prospective</b>: everyone eligible is tested, so the number of diseased depends on the prevalence (Buderer, 1996). <b>Case-control</b>: known cases and non-cases are recruited separately — needed for rare diseases (Hajian-Tilaki, 2014)."),
-      num("sens", "Expected sensitivity, Se", 0.90, "Proportion of diseased people the test detects, from previous validation studies (e.g. 'sensitivity 90% (95% CI 84–94%)').", 0.01, 0.999, 0.01),
-      num("spec", "Expected specificity, Sp", 0.85, "Proportion of non-diseased people the test correctly rules out.", 0.01, 0.999, 0.01),
+      num("sens", "Expected sensitivity, Se", 0.90, "Proportion of diseased people the test detects, from previous validation studies (e.g. 'sensitivity 90% (95% CI 84–94%)').", 0.01, 0.999, 0.01, cond = "input.measure == 'sesp'"),
+      num("spec", "Expected specificity, Sp", 0.85, "Proportion of non-diseased people the test correctly rules out.", 0.01, 0.999, 0.01, cond = "input.measure == 'sesp'"),
+      num("auc", "Expected AUC", 0.80, "Area under the ROC curve expected for the test, from earlier studies (e.g. 'AUC 0.80, 95% CI 0.74–0.86'). 0.5 is chance; 1 is perfect discrimination. The case-control design recruits equal numbers of diseased and non-diseased participants.", 0.01, 0.99, 0.01, cond = "input.measure == 'auc'"),
       num("prev", "Prevalence of the disease, P", 0.20, "Proportion with the disease in the population that will be tested (from epidemiological data).", 0, 1, 0.01, cond = "input.design == 'prospective'"),
       num("prec", "Precision, W (half-width of the 95% CI)", 0.05, "±0.05 is a common precision; ±0.10 may do for pilot or feasibility studies. Smaller W needs more participants.", 0, 0.25, 0.01),
       inp_conf()),
-    calc = function(v) ss_diagnostic(sens = v$sens, spec = v$spec, prevalence = v$prev, precision = v$prec, conf = v$conf, design = v$design),
-    plots = c("Se × Sp heatmap" = "heatmap", "Sample size by prevalence" = "curve"),
+    calc = function(v) ss_diagnostic(sens = v$sens, spec = v$spec, prevalence = v$prev, precision = v$prec, conf = v$conf, design = v$design,
+                                      auc = if (v$measure == "auc") v$auc),
+    plots = c("Sample size by prevalence" = "curve", "Se × Sp heatmap (Se and Sp only)" = "heatmap"),
     extra = function(r, v) {
+      if (v$measure == "auc") return(NULL)
       sens_txt <- if (v$sens < 0.75) "relatively low: a notable share of true cases may be missed (false negatives); consider whether this is clinically acceptable." else
         if (v$sens <= 0.85) "within the typical acceptable range (75–85%) for many screening tests." else
           "high, which minimises missed cases; check that the paired specificity remains acceptable."
@@ -977,8 +984,9 @@ specs <- c(specs, list(
     guide = guide(called = "Diagnostic accuracy study, validation of a screening/diagnostic test against a reference standard (STARD).",
                   look = c(paste(ex("sensitivity 90% (95% CI 84–94)"), ",", ex("specificity 85%"), "from earlier validation studies or meta-analyses."),
                            "2 × 2 tables of test result by disease status: Se = TP/(TP + FN), Sp = TN/(TN + FP).",
-                           "Prevalence in the target population from surveys or registries."),
-                  map = list(c("Expected Se, Sp", "From similar validation studies."), c("Prevalence", "Target population (prospective design only)."),
+                           "Prevalence in the target population from surveys or registries.",
+                           paste("For a continuous or ordinal test,", ex("AUC 0.80 (95% CI 0.74–0.86)"), "from ROC analyses of the same test.")),
+                  map = list(c("Expected Se, Sp", "From similar validation studies."), c("Expected AUC", "From ROC analyses of the same test in a similar population."), c("Prevalence", "Target population (prospective design only)."),
                              c("Precision W", "±0.05 common; ±0.10 for pilots.")),
                   missing = c("For rare diseases, use the case-control design here, or see <b>Rare diseases & events</b>."))
   ),
@@ -1070,7 +1078,7 @@ find_rows <- list(
   c("yes/no outcome before and after, 'McNemar', matched pairs", "mcnemar"),
   c("survey, prevalence, 'margin of error ±5%'", "prop"),
   c("'Slovin's formula', known population", "slovin"),
-  c("sensitivity and specificity", "diag"),
+  c("sensitivity and specificity, ROC curve, 'AUC'", "diag"),
   c("case-control, rare disease, odds ratio", "casecontrol"),
   c("rare event, 'zero cases', surveillance", "rare"))
 go <- function(id, label) tags$a(href = "#", class = "ss-go", onclick = sprintf("ssGo('%s'); return false;", id), label)
@@ -1220,13 +1228,16 @@ guide_page <- tagList(
             disp("m = \\frac{N(1 - \\rho_{ICC})}{k - N(1 + CV^{2})\\rho_{ICC}}")),
     tags$li("Attrition, dropout or non-response:", disp("N_{adj} = \\frac{N}{1 - d}")),
     tags$li("Proportional allocation to strata, with an optional minimum per stratum. A stratum with fewer members than its allocation is sampled in full (census):",
-            disp("n_h = \\min\\left(N_h,\\; \\max\\left(\\left\\lceil N \\times W_h \\right\\rceil,\\; n_{min}\\right)\\right), \\qquad W_h = \\frac{N_h}{\\sum_h N_h}"))),
+            disp("n_h = \\min\\left(N_h,\\; \\max\\left(\\left\\lceil N \\times W_h \\right\\rceil,\\; n_{min}\\right)\\right), \\qquad W_h = \\frac{N_h}{\\sum_h N_h}"),
+            p(class = "small", "With Neyman (optimum) allocation (Cochran, 1977), W", tags$sub("h"), " is replaced by the stratum's share of the products W", tags$sub("h"), "S", tags$sub("h"), ", and a stratum sampled in full passes its surplus to the others:"),
+            disp("n_h = \\left\\lceil N \\times \\frac{W_h S_h}{\\sum_h W_h S_h} \\right\\rceil"))),
   p("Rounding up and the minimum can make the final total larger than the previous step; that is expected."),
   sym_table(list(c("N", "sample size entering the step"), c("DEFF", "design effect"), c("CV", "coefficient of variation of the center (cluster) sizes"),
                  c("m", "average number of participants per center or cluster"), c("\\rho_{ICC}", "intracluster correlation coefficient"),
                  c("k", "number of centers or clusters"), c("N_{adj}", "sample size after the attrition adjustment"),
                  c("d", "expected attrition rate"), c("n_h", "sample size of stratum h"), c("W_h", "share of stratum h"),
-                 c("N_h", "population size of stratum h"), c("n_{min}", "minimum sample size per stratum"))),
+                 c("N_h", "population size of stratum h"), c("n_{min}", "minimum sample size per stratum"),
+                 c("S_h", "standard deviation of the outcome in stratum h"))),
   h4("Citing"),
   p(HTML(paste0("This is sampsizer version ", utils::packageVersion("sampsizer"), ". Cite this tool and the method papers listed in each calculator's <i>References</i> tab. This is independent software, not affiliated with or endorsed by the authors of G*Power; its results were checked against the worked examples of the G*Power 3.1 manual and published G*Power output."))),
   h4("References"),

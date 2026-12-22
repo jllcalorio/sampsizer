@@ -16,12 +16,14 @@ Description: Computes the sample sizes needed for the statistical tests most
     minimum detectable effect (sensitivity) analyses. Also provides
     precision-based formulas (Cochran, Slovin/Yamane, Krejcie and Morgan
     (1970) <doi:10.1177/001316447003000308>) with the finite population
-    correction, diagnostic accuracy studies (Buderer (1996)
-    <doi:10.1111/j.1553-2712.1996.tb03538.x>), case-control and cohort
-    studies, rare-event detection, design effects for multi-center and
-    cluster designs, attrition, stratified allocation, effect size conversion
-    and interpretation, plots, and manuscript-ready text. A 'shiny'
-    application explains where to find each input in published studies.
+    correction, diagnostic accuracy studies (sensitivity and specificity,
+    Buderer (1996) <doi:10.1111/j.1553-2712.1996.tb03538.x>; area under the
+    ROC curve, Hajian-Tilaki (2014) <doi:10.1016/j.jbi.2014.02.013>),
+    case-control and cohort studies, rare-event detection, design effects for
+    multi-center and cluster designs, attrition, proportional and Neyman
+    stratified allocation, effect size conversion and interpretation, plots,
+    and manuscript-ready text. A 'shiny' application explains where to find
+    each input in published studies.
     Power for t, F and chi-square tests is computed with 'pwr'.
 License: MIT + file LICENSE
 URL: https://github.com/jllcalorio/sampsizer

@@ -171,21 +171,28 @@ ss_anova_factorial <- function(f = 0.25, df_num = 1, groups = 4, covariates = 0,
 #' \eqn{df_2 = (N - k)(m - 1)\epsilon}) and
 #' \eqn{\lambda = f^2 N m/(1 + (m - 1)\rho)} for between effects
 #' (\eqn{df_1 = k - 1}, \eqn{df_2 = N - k}) (Faul et al., 2007).
-#' With `es_spec = "spss"` ("as in SPSS"), f comes from a partial eta-squared
-#' reported by SPSS, which already contains the correlation among the
-#' measures, and \eqn{\lambda = f^2 \, df_2} (Lakens, 2013, appendix).
+#' The other two specifications take f from a partial eta-squared as SPSS
+#' reports it, which already contains the correlation among the measures, so
+#' `rho` is not used: `es_spec = "spss"` ("as in SPSS") gives
+#' \eqn{\lambda = f^2 \, df_2} and `es_spec = "cohen"` ("as in Cohen (1988)",
+#' the option G*Power recommends) gives \eqn{\lambda = f^2 N \epsilon}, or
+#' \eqn{f^2 N} for between effects (Lakens, 2013). The degrees of freedom are
+#' the same under all three. For within and interaction effects with three or
+#' more measurements, "as in Cohen (1988)" needs more participants than "as in
+#' SPSS", because \eqn{df_2} grows with \eqn{m - 1} and N does not; otherwise
+#' the two give nearly the same N.
 #'
 #' @param f Cohen's f (default 0.25).
 #' @param groups Number of groups, k (default 2; use 1 for a purely
 #'   within-subjects design).
 #' @param measurements Number of measurements (repetitions), m (default 2).
-#' @param rho Correlation among the repeated measures (default 0.5; not
-#'   used when `es_spec = "spss"`).
+#' @param rho Correlation among the repeated measures (default 0.5; used
+#'   only when `es_spec = "gpower"`).
 #' @param epsilon Nonsphericity correction (Greenhouse-Geisser) epsilon,
 #'   between 1/(m - 1) and 1 (default 1; not used for between effects).
 #' @param effect `"within"`, `"between"` or `"interaction"`.
-#' @param es_spec Effect size specification: `"gpower"` (G*Power default) or
-#'   `"spss"`.
+#' @param es_spec Effect size specification: `"gpower"` (G*Power default),
+#'   `"spss"` or `"cohen"`.
 #' @param alpha Significance level.
 #' @param power Desired power.
 #' @return An object of class `ssc`.
@@ -205,7 +212,7 @@ ss_anova_factorial <- function(f = 0.25, df_num = 1, groups = 4, covariates = 0,
 #' @export
 ss_anova_rm <- function(f = 0.25, groups = 2, measurements = 2, rho = 0.5,
                         epsilon = 1, effect = c("within", "between", "interaction"),
-                        es_spec = c("gpower", "spss"), alpha = 0.05, power = 0.80) {
+                        es_spec = c("gpower", "spss", "cohen"), alpha = 0.05, power = 0.80) {
   effect <- match.arg(effect)
   es_spec <- match.arg(es_spec)
   .chk(f, "f", 0, Inf, TRUE)
@@ -227,6 +234,9 @@ ss_anova_rm <- function(f = 0.25, groups = 2, measurements = 2, rho = 0.5,
                             interaction = c((k - 1) * (m - 1) * epsilon, (n - k) * (m - 1) * epsilon))
   lam <- function(n, es) {
     if (es_spec == "spss") return(es^2 * dfs(n)[2])
+    # Lakens (2013): "as in Cohen (1988)" uses N where "as in SPSS" uses df2. G*Power does not document
+    # where epsilon enters; here it multiplies lambda once, as in the other two specifications.
+    if (es_spec == "cohen") return(es^2 * n * epsilon)
     if (effect == "between") es^2 * n * m / (1 + (m - 1) * rho) else es^2 * n * m * epsilon / (1 - rho)
   }
   pf <- function(n, es = .eta(f)) {
@@ -243,7 +253,8 @@ ss_anova_rm <- function(f = 0.25, groups = 2, measurements = 2, rho = 0.5,
                  `Number of measurements` = m)
   if (es_spec == "gpower") inputs[["Corr among rep measures"]] <- rho
   if (effect != "between") inputs[["Nonsphericity correction \u03b5"]] <- epsilon
-  inputs[["Effect size specification"]] <- if (es_spec == "gpower") "as in G*Power 3.0 (default)" else "as in SPSS"
+  spec_lab <- switch(es_spec, gpower = "as in G*Power 3.0", spss = "as in SPSS", cohen = "as in Cohen (1988)")
+  inputs[["Effect size specification"]] <- if (es_spec == "gpower") paste(spec_lab, "(default)") else spec_lab
   test <- switch(effect, between = "ANOVA: Repeated measures, between factors",
                  within = "ANOVA: Repeated measures, within factors",
                  interaction = "ANOVA: Repeated measures, within-between interaction")
@@ -252,7 +263,8 @@ ss_anova_rm <- function(f = 0.25, groups = 2, measurements = 2, rho = 0.5,
                  within = if (k == 1) sprintf("one-way repeated-measures ANOVA with %d measurements", m) else
                    sprintf("within-subjects (time) effect of a mixed ANOVA with %d groups and %d measurements", k, m),
                  interaction = sprintf("group \u00d7 time interaction of a mixed (split-plot) ANOVA with %d groups and %d measurements", k, m))
-  lam_tex <- if (es_spec == "spss") "\\lambda = f^{2}\\,df_2" else if (effect == "between")
+  lam_tex <- if (es_spec == "spss") "\\lambda = f^{2}\\,df_2" else if (es_spec == "cohen")
+    paste0("\\lambda = f^{2} N", if (effect != "between") "\\varepsilon") else if (effect == "between")
     "\\lambda = \\frac{f^{2} N m}{1 + (m-1)\\rho}" else "\\lambda = \\frac{f^{2} N m \\varepsilon}{1-\\rho}"
   df_tex <- switch(effect, between = "df_1 = k-1, \\quad df_2 = N-k",
                    within = "df_1 = (m-1)\\varepsilon, \\quad df_2 = (N-k)(m-1)\\varepsilon",
@@ -260,15 +272,16 @@ ss_anova_rm <- function(f = 0.25, groups = 2, measurements = 2, rho = 0.5,
   tex <- c("1-\\beta = P\\left(F'_{df_1,\\,df_2,\\,\\lambda} > F_{1-\\alpha;\\,df_1,\\,df_2}\\right)",
            paste0(lam_tex, ", \\qquad ", df_tex),
            "f = \\sqrt{\\frac{\\eta^{2}}{1-\\eta^{2}}}")
-  lam_txt <- if (es_spec == "spss") "\u03bb = f\u00b2 \u00d7 df\u2082 (f from the SPSS partial \u03b7\u00b2)" else if (effect == "between")
+  lam_txt <- if (es_spec == "spss") "\u03bb = f\u00b2 \u00d7 df\u2082 (f from the SPSS partial \u03b7\u00b2)" else if (es_spec == "cohen")
+    paste0("\u03bb = f\u00b2\u00b7N", if (effect != "between") "\u00b7\u03b5", " (f from the SPSS partial \u03b7\u00b2)") else if (effect == "between")
     "\u03bb = f\u00b2\u00b7N\u00b7m/(1 + (m \u2212 1)\u03c1)" else "\u03bb = f\u00b2\u00b7N\u00b7m\u00b7\u03b5/(1 \u2212 \u03c1)"
   df_txt <- switch(effect, between = "df\u2081 = k \u2212 1 and df\u2082 = N \u2212 k",
                    within = "df\u2081 = (m \u2212 1)\u03b5 and df\u2082 = (N \u2212 k)(m \u2212 1)\u03b5",
                    interaction = "df\u2081 = (k \u2212 1)(m \u2212 1)\u03b5 and df\u2082 = (N \u2212 k)(m \u2212 1)\u03b5")
   text <- sprintf("Power = P(F\u2032(df\u2081, df\u2082; \u03bb) > F\u2081\u208b\u03b1(df\u2081, df\u2082)) with %s, %s, k = %d group(s), m = %d measurements%s; N is the smallest sample size giving the target power. Effect size f = \u221a(\u03b7\u00b2/(1 \u2212 \u03b7\u00b2)), with \u03b7\u00b2 the partial eta-squared.",
                   lam_txt, df_txt, k, m,
-                  if (es_spec == "gpower") sprintf(", \u03c1 = %s among repeated measures%s", .fmt(rho, 3),
-                                                   if (effect != "between") sprintf(" and \u03b5 = %s", .fmt(epsilon, 3)) else "") else "")
+                  paste0("", if (es_spec == "gpower") sprintf(", \u03c1 = %s among repeated measures", .fmt(rho, 3)),
+                         if (effect != "between") sprintf(" and \u03b5 = %s", .fmt(epsilon, 3))))
   sent <- .f_sentence(what, n, f, es, alpha, power, pf(n), lam(n, f), d[1], d[2], fc,
                       if (k > 1 && n %% k == 0) sprintf(" (%s per group)", .n_fmt(n / k)) else "")
   if (es_spec == "gpower") sent <- sub(" with \u03b1", sprintf(", assuming a correlation of %s among the repeated measures%s, with \u03b1",
@@ -281,9 +294,9 @@ ss_anova_rm <- function(f = 0.25, groups = 2, measurements = 2, rho = 0.5,
        inputs = inputs, outputs = .f_outputs(lam(n, f), fc, d[1], d[2], n, pf(n)), n = n,
        power = pf(n), es = es,
        groups = if (k > 1) stats::setNames(rep(ceiling(n / k), k), paste("Group", seq_len(k))),
-       method = paste("Noncentral F distribution; effect size", if (es_spec == "gpower") "as in G*Power 3.0" else "as in SPSS"),
+       method = paste("Noncentral F distribution; effect size", spec_lab),
        formula = list(tex = tex, text = text), sentence = sent,
-       refs = c("faul2007", if (es_spec == "spss") "lakens2013", "cohen1988", "sawilowsky2009"),
+       refs = c("faul2007", if (es_spec != "gpower") "lakens2013", "cohen1988", "sawilowsky2009"),
        power_fun = pf, target = power,
        dist = list(family = "F", df1 = d[1], df2 = d[2], ncp = lam(n, f), crit = fc),
        symbols = c("beta", "F_nc", "F_crit", "alpha", "df1", "df2", "lambda", "f", "N", "m_meas",

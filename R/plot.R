@@ -166,8 +166,8 @@
 #'   main window.
 #' * `"curve"`: for precision-based formulas, the sample size against the
 #'   margin of error, population size or prevalence.
-#' * `"heatmap"`: for [ss_diagnostic()], the sample size over a grid of
-#'   sensitivity and specificity values.
+#' * `"heatmap"`: for [ss_diagnostic()] without `auc`, the sample size over a
+#'   grid of sensitivity and specificity values.
 #'
 #' @param x An `ssc` object.
 #' @param type Plot type (see Details); the default depends on `x`.
@@ -190,7 +190,7 @@ plot.ssc <- function(x, type = NULL, restore = TRUE, ...) {
                  heatmap = is.null(x$curve$grid), none = FALSE)
   if (miss) stop(switch(type, power = , effect = "This calculation has no power function.",
                         dist = "This calculation has no sampling distribution to plot.",
-                        curve = "This calculation has no curve to plot.", heatmap = "Only available for ss_diagnostic()."),
+                        curve = "This calculation has no curve to plot.", heatmap = "Only available for the sensitivity and specificity calculation of ss_diagnostic()."),
                  call. = FALSE)
   if (restore) {
     op <- graphics::par(no.readonly = TRUE)
@@ -463,7 +463,7 @@ plot.ssc_plan <- function(x, type = c("analyses", "steps", "strata"), restore = 
     cols <- ifelse(nzchar(why), .pal[["s2"]], .pal[["s1"]])
     vlab <- paste0(.n_fmt(v), ifelse(nzchar(why), paste0(" (", why, ")"), ""))
     main <- "Allocation by stratum"
-    sub <- "Proportional allocation after all other adjustments"
+    sub <- paste(if (is.null(a$neyman)) "Proportional" else "Neyman", "allocation after all other adjustments")
   }
   # a long label breaks before its parenthesis first, then wraps at 34 characters
   wrap <- vapply(.asc(labs), function(s) {

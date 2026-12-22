@@ -11,6 +11,18 @@
   one-way, factorial, repeated-measures and mixed ANOVA, ANCOVA, χ² tests, and
   the exact McNemar test for paired proportions (`ss_mcnemar()`, exact
   unconditional power with both of G*Power's two-tailed alpha-balancing options).
+* `ss_anova_rm()` offers G*Power's three effect size specifications: "as in
+  G*Power 3.0" (default), "as in SPSS" and "as in Cohen (1988)"
+  (`es_spec = "cohen"`, λ = f²N; reproduces Lakens's (2013) N = 8).
+* `ss_diagnostic(auc = )` gives the sample size for estimating the area under
+  the ROC curve with a chosen confidence-interval width (binormal variance;
+  Hajian-Tilaki, 2014), for prospective and case-control designs.
+* `allocate_strata(sd = )` and `ss_plan(strata_sd = )` use Neyman (optimum)
+  allocation (Cochran, 1977); a stratum allocated more than it has is sampled
+  in full and its surplus goes to the other strata.
+* `ss_logistic()` adds a note (Hauck & Donner, 1977) when the odds ratio lies
+  past the point where the Wald test's power peaks, so that a very extreme odds
+  ratio needs a larger N than a moderate one.
 * `ss_power()` and `ss_sensitivity()` give the power at other sample sizes and
   the minimum detectable effect for any power-based calculation (G*Power's post
   hoc and sensitivity analyses). The app shows both for a sample size fixed in
@@ -19,11 +31,11 @@
   argument and its allowed range.
 * Precision-based and epidemiological formulas: Cochran (proportion, mean) with
   the finite population correction, Slovin/Yamane, Krejcie and Morgan, Buderer's
-  sensitivity and specificity, case-control and cohort studies, rare events, and
+  sensitivity and specificity, the AUC, case-control and cohort studies, rare events, and
   regression rules of thumb.
 * Study plans: the largest requirement across analyses, design effect for
-  multi-center and cluster designs, attrition, and stratified allocation with a
-  minimum per stratum, with manuscript text, formulas and references.
+  multi-center and cluster designs, attrition, and stratified (proportional or
+  Neyman) allocation with a minimum per stratum, with manuscript text, formulas and references.
 * Power for t, F and χ² tests comes from 'pwr' (Champely, 2020) wherever pwr
   matches G*Power's noncentrality. Unequal groups follow G*Power's rounding rule
   (smallest total N at the exact ratio, then each group rounded up).

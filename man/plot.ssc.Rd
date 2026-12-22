@@ -34,8 +34,8 @@ alpha (H0 tail) and beta (H1 below the critical value), as in the G*Power
 main window.
 \item \code{"curve"}: for precision-based formulas, the sample size against the
 margin of error, population size or prevalence.
-\item \code{"heatmap"}: for \code{\link[=ss_diagnostic]{ss_diagnostic()}}, the sample size over a grid of
-sensitivity and specificity values.
+\item \code{"heatmap"}: for \code{\link[=ss_diagnostic]{ss_diagnostic()}} without \code{auc}, the sample size over a
+grid of sensitivity and specificity values.
 }
 }
 \examples{

@@ -2,9 +2,9 @@
 % Please edit documentation in R/plan.R
 \name{allocate_strata}
 \alias{allocate_strata}
-\title{Allocate a sample to strata in proportion to their size}
+\title{Allocate a sample to strata (proportional or Neyman allocation)}
 \usage{
-allocate_strata(n, sizes = NULL, props = NULL, min_n = NULL)
+allocate_strata(n, sizes = NULL, props = NULL, min_n = NULL, sd = NULL)
 }
 \arguments{
 \item{n}{Total sample size to allocate (after all other adjustments).}
@@ -15,18 +15,32 @@ allocate_strata(n, sizes = NULL, props = NULL, min_n = NULL)
 (used when \code{sizes} is \code{NULL}); rescaled to sum to 1.}
 
 \item{min_n}{Optional minimum sample size per stratum.}
+
+\item{sd}{Optional standard deviations of the outcome in the strata, in the
+order of \code{sizes} or \code{props}, for Neyman allocation.}
 }
 \value{
 A data frame with columns \code{stratum}, \code{share}, \code{proportional}
-(unrounded), \code{n} (allocated) and \code{note}.
+(unrounded proportional allocation), \code{neyman} (unrounded Neyman
+allocation, only with \code{sd}), \code{n} (allocated) and \code{note}.
 }
 \description{
 Proportional allocation \eqn{n_h = \lceil n \times W_h \rceil}, where
-\eqn{W_h} is the share of stratum h, followed by an optional minimum per
-stratum. When population sizes are given, no stratum receives more people
-than it has (it is then fully enumerated). Because each stratum is rounded
-up and raised to the minimum, the allocated total can exceed \code{n}.
+\eqn{W_h} is the share of stratum h, or, when the standard deviations
+\eqn{S_h} of the outcome in the strata are given, Neyman (optimum)
+allocation \eqn{n_h = \lceil n W_h S_h / \sum_h W_h S_h \rceil}, which
+gives the most precise estimate of the overall mean for a fixed n (Cochran,
+1977). An optional minimum per stratum is applied next. When population
+sizes are given, no stratum receives more people than it has (it is then
+fully enumerated); under Neyman allocation its surplus goes to the other
+strata in proportion to \eqn{W_h S_h} (Cochran, 1977). Because each stratum
+is rounded up and raised to the minimum, the allocated total can exceed \code{n}.
 }
 \examples{
 allocate_strata(385, sizes = c(A = 1200, B = 800, C = 150, D = 40), min_n = 10)
+allocate_strata(385, sizes = c(A = 1200, B = 800, C = 150, D = 40),
+                sd = c(10, 12, 20, 40))
+}
+\references{
+Cochran, W. G. (1977). \emph{Sampling techniques} (3rd ed.). John Wiley & Sons.
 }

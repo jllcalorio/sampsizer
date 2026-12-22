@@ -44,8 +44,8 @@ sampsizer::run_app()
 | ANOVA | one-way · factorial (two-way) and ANCOVA · repeated measures (within) · mixed ANOVA between effect · mixed ANOVA group × time interaction |
 | Categorical | χ² test of independence and goodness of fit · McNemar test (paired yes/no outcome) |
 | Surveys | proportion / prevalence (Cochran) · mean (Cochran) · Slovin / Yamane · Krejcie & Morgan |
-| Clinical & epi | diagnostic accuracy (Buderer) · case-control · cohort / two proportions · rare diseases and events |
-| Study plan | several analyses (largest N wins) · design effect for multi-center or cluster designs · attrition · stratified allocation with a minimum per stratum · manuscript text |
+| Clinical & epi | diagnostic accuracy: sensitivity and specificity (Buderer) or AUC (Hajian-Tilaki) · case-control · cohort / two proportions · rare diseases and events |
+| Study plan | several analyses (largest N wins) · design effect for multi-center or cluster designs · attrition · stratified (proportional or Neyman) allocation with a minimum per stratum · manuscript text |
 
 Defaults: two-tailed tests, α = .05 and power = .80. All other defaults follow
 G*Power, except that the logistic-regression predictor is binary by default.
@@ -60,6 +60,8 @@ ss_ttest_ind(d = 0.5)                             # 64 per group
 ss_anova_oneway(f = 0.25, groups = 4)
 ss_logistic(or = 1.5, prob_h0 = 0.2)              # binary predictor
 ss_mcnemar(or = 2, p_disc = 0.3)                  # paired yes/no outcome: N pairs
+ss_anova_rm(f = 0.25, measurements = 3, es_spec = "cohen")  # G*Power "as in Cohen (1988)"
+ss_diagnostic(auc = 0.80, precision = 0.05)       # AUC with a 95% CI of ±0.05
 
 x <- ss_ttest_ind(d = 0.5)
 ss_power(x, n = 100)                              # power with N = 100 (post hoc)
@@ -88,7 +90,9 @@ include the exact correlation model, both multiple-regression tests, logistic
 and Poisson regression (Demidenko, Hsieh, Signorini), t tests, the A.R.E.
 method for Wilcoxon tests, one-way, factorial and repeated-measures ANOVA, and
 the exact McNemar test. The case-control and cohort formulas are checked against
-the examples in OpenEpi's documentation.
+the examples in OpenEpi's documentation, the AUC sample sizes against
+Hajian-Tilaki's (2014) Table 5, and the "as in Cohen (1988)" repeated-measures
+option against the G*Power result in Lakens (2013).
 
 Power for the t, F and χ² tests is computed with the
 [pwr](https://CRAN.R-project.org/package=pwr) package (Champely, 2020):
@@ -118,6 +122,13 @@ Notes:
 - The McNemar test's exact power is summed in full. G*Power stops the sum early,
   which can lower its power in the fifth decimal place (0.839343 instead of
   0.839357 in its manual's example).
+- G*Power's "as in Cohen (1988)" repeated-measures option uses λ = f²N (Lakens,
+  2013). G*Power does not document where the nonsphericity correction ε enters
+  it; sampsizer multiplies λ by ε once, as in the other two options. With the
+  default ε = 1 this makes no difference.
+- The Wald test used for logistic regression loses power when the odds ratio is
+  extreme (Hauck & Donner, 1977), so the required N rises again past some odds
+  ratio. sampsizer then adds a note to the result and the manuscript text.
 - For logistic regression with `r2_other > 0`, sampsizer follows the published
   G*Power equations (Demidenko with variance correction). The manual's own
   example for this case (N = 395) equals the procedure without variance

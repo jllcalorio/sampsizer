@@ -18,6 +18,7 @@
   bonett2000 = "Bonett, D. G., & Wright, T. A. (2000). Sample size requirements for estimating Pearson, Kendall and Spearman correlations. Psychometrika, 65(1), 23\u201328. https://doi.org/10.1007/BF02294183",
   demidenko2007 = "Demidenko, E. (2007). Sample size determination for logistic regression revisited. Statistics in Medicine, 26(18), 3385\u20133397. https://doi.org/10.1002/sim.2771",
   hsieh1998 = "Hsieh, F. Y., Bloch, D. A., & Larsen, M. D. (1998). A simple method of sample size calculation for linear and logistic regression. Statistics in Medicine, 17(14), 1623\u20131634. https://doi.org/10.1002/(SICI)1097-0258(19980730)17:14<1623::AID-SIM871>3.0.CO;2-S",
+  hauck1977 = "Hauck, W. W., & Donner, A. (1977). Wald's test as applied to hypotheses in logit analysis. Journal of the American Statistical Association, 72(360a), 851\u2013853. https://doi.org/10.1080/01621459.1977.10479969",
   signorini1991 = "Signorini, D. F. (1991). Sample size for Poisson regression. Biometrika, 78(2), 446\u2013450. https://doi.org/10.1093/biomet/78.2.446",
   guenther1981 = "Guenther, W. C. (1981). Sample size formulas for normal theory t tests. The American Statistician, 35(4), 243\u2013244. https://doi.org/10.1080/00031305.1981.10479363",
   lehmann1975 = "Lehmann, E. L. (1975). Nonparametrics: Statistical methods based on ranks. Holden-Day.",
@@ -50,6 +51,7 @@
   funder2019 = "Funder & Ozer,? \\(?2019", chen2010 = "Chen et al\\.,? \\(?2010",
   barabesi2002 = "Barabesi & Greco,? \\(?2002", bonett2000 = "Bonett & Wright,? \\(?2000",
   demidenko2007 = "Demidenko,? \\(?2007", hsieh1998 = "Hsieh et al\\.,? \\(?1998",
+  hauck1977 = "Hauck & Donner,? \\(?1977",
   signorini1991 = "Signorini,? \\(?1991", guenther1981 = "Guenther,? \\(?1981",
   lehmann1975 = "Lehmann,? \\(?1975", lakens2013 = "Lakens,? \\(?2013",
   cochran1977 = "Cochran('s)?,? \\(?1977", lwanga1991 = "Lwanga & Lemeshow,? \\(?1991",
@@ -100,25 +102,37 @@ ss_references <- function(keys = NULL) {
   sort(c(out, .ref_self()))
 }
 
-#' Allocate a sample to strata in proportion to their size
+#' Allocate a sample to strata (proportional or Neyman allocation)
 #'
 #' Proportional allocation \eqn{n_h = \lceil n \times W_h \rceil}, where
-#' \eqn{W_h} is the share of stratum h, followed by an optional minimum per
-#' stratum. When population sizes are given, no stratum receives more people
-#' than it has (it is then fully enumerated). Because each stratum is rounded
-#' up and raised to the minimum, the allocated total can exceed `n`.
+#' \eqn{W_h} is the share of stratum h, or, when the standard deviations
+#' \eqn{S_h} of the outcome in the strata are given, Neyman (optimum)
+#' allocation \eqn{n_h = \lceil n W_h S_h / \sum_h W_h S_h \rceil}, which
+#' gives the most precise estimate of the overall mean for a fixed n (Cochran,
+#' 1977). An optional minimum per stratum is applied next. When population
+#' sizes are given, no stratum receives more people than it has (it is then
+#' fully enumerated); under Neyman allocation its surplus goes to the other
+#' strata in proportion to \eqn{W_h S_h} (Cochran, 1977). Because each stratum
+#' is rounded up and raised to the minimum, the allocated total can exceed `n`.
 #'
 #' @param n Total sample size to allocate (after all other adjustments).
 #' @param sizes Named numeric vector of stratum population sizes.
 #' @param props Named numeric vector of stratum proportions or percentages
 #'   (used when `sizes` is `NULL`); rescaled to sum to 1.
 #' @param min_n Optional minimum sample size per stratum.
+#' @param sd Optional standard deviations of the outcome in the strata, in the
+#'   order of `sizes` or `props`, for Neyman allocation.
 #' @return A data frame with columns `stratum`, `share`, `proportional`
-#'   (unrounded), `n` (allocated) and `note`.
+#'   (unrounded proportional allocation), `neyman` (unrounded Neyman
+#'   allocation, only with `sd`), `n` (allocated) and `note`.
+#' @references
+#' Cochran, W. G. (1977). *Sampling techniques* (3rd ed.). John Wiley & Sons.
 #' @examples
 #' allocate_strata(385, sizes = c(A = 1200, B = 800, C = 150, D = 40), min_n = 10)
+#' allocate_strata(385, sizes = c(A = 1200, B = 800, C = 150, D = 40),
+#'                 sd = c(10, 12, 20, 40))
 #' @export
-allocate_strata <- function(n, sizes = NULL, props = NULL, min_n = NULL) {
+allocate_strata <- function(n, sizes = NULL, props = NULL, min_n = NULL, sd = NULL) {
   .chk(n, "n", 1, Inf)
   w <- if (!is.null(sizes)) sizes else props
   if (is.null(w) || !is.numeric(w) || length(w) < 1 || any(!is.finite(w)) || any(w <= 0))
@@ -129,7 +143,23 @@ allocate_strata <- function(n, sizes = NULL, props = NULL, min_n = NULL) {
   if (is.null(nm) || any(!nzchar(nm))) nm <- paste("Stratum", seq_along(w))
   share <- w / sum(w)
   prop_n <- n * share
-  alloc <- ceiling(prop_n - 1e-9)
+  target <- unname(prop_n)
+  ney <- .given(sd)
+  if (ney) {
+    if (!is.numeric(sd) || length(sd) != length(w) || any(!is.finite(sd)) || any(sd <= 0))
+      stop("`sd` must give a positive standard deviation for each stratum.", call. = FALSE)
+    ws <- unname(share * sd)
+    target <- n * ws / sum(ws)
+    if (!is.null(sizes)) {
+      # a stratum allocated more than it has is taken in full; the rest is reallocated to the others
+      full <- rep(FALSE, length(w))
+      while (any(over <- !full & target > sizes)) {
+        full <- full | over
+        target <- ifelse(full, unname(sizes), (n - sum(sizes[full])) * ws / sum(ws[!full]))
+      }
+    }
+  }
+  alloc <- ceiling(target - 1e-9)
   note <- rep("", length(w))
   if (.given(min_n)) {
     .chk(min_n, "min_n", 0, Inf)
@@ -138,12 +168,15 @@ allocate_strata <- function(n, sizes = NULL, props = NULL, min_n = NULL) {
     note[low] <- sprintf("raised to the minimum of %s", .n_fmt(ceiling(min_n)))
   }
   if (!is.null(sizes)) {
-    over <- alloc > sizes
+    over <- alloc >= sizes
     alloc[over] <- sizes[over]
     note[over] <- "census of the whole stratum"
   }
-  data.frame(stratum = nm, share = unname(share), proportional = unname(prop_n),
-             n = unname(alloc), note = note, stringsAsFactors = FALSE)
+  out <- data.frame(stratum = nm, share = unname(share), proportional = unname(prop_n), stringsAsFactors = FALSE)
+  if (ney) out$neyman <- unname(target)
+  out$n <- unname(alloc)
+  out$note <- note
+  out
 }
 
 #' Combine sample size calculations into a study plan
@@ -160,8 +193,9 @@ allocate_strata <- function(n, sizes = NULL, props = NULL, min_n = NULL) {
 #' requirement among them, so that no analysis is underpowered. The governing
 #' sample size is then adjusted, in this order, for (1) clustering in
 #' multi-center or cluster designs (design effect), (2) attrition,
-#' non-response or dropout, and (3) stratified (proportional) allocation with
-#' an optional minimum per stratum. The finite population correction belongs
+#' non-response or dropout, and (3) stratified allocation (proportional, or
+#' Neyman when the stratum standard deviations are given; see
+#' [allocate_strata()]) with an optional minimum per stratum. The finite population correction belongs
 #' to the precision-based formulas and is set in those calculations (see
 #' [ss_proportion()]).
 #'
@@ -183,6 +217,8 @@ allocate_strata <- function(n, sizes = NULL, props = NULL, min_n = NULL) {
 #' @param strata,strata_type Named numeric vector of stratum population sizes
 #'   (`strata_type = "sizes"`) or proportions (`"props"`); `NULL` for none.
 #' @param min_stratum Optional minimum sample size per stratum.
+#' @param strata_sd Optional standard deviations of the outcome in the strata,
+#'   in the order of `strata`, for Neyman (optimum) allocation (Cochran, 1977).
 #' @param labels Optional character labels for the analyses (for example
 #'   hypothesis names) used in the manuscript text.
 #' @return `ss_plan()`: an object of class `ssc_plan`. `print()` returns `x`
@@ -210,7 +246,7 @@ allocate_strata <- function(n, sizes = NULL, props = NULL, min_n = NULL) {
 #' @export
 ss_plan <- function(..., icc = NULL, cluster_size = NULL, n_clusters = NULL, cv = 0,
                     attrition = NULL, strata = NULL, strata_type = c("sizes", "props"),
-                    min_stratum = NULL, labels = NULL) {
+                    min_stratum = NULL, strata_sd = NULL, labels = NULL) {
   strata_type <- match.arg(strata_type)
   calcs <- list(...)
   if (length(calcs) == 1L && is.list(calcs[[1]]) && !inherits(calcs[[1]], "ssc")) calcs <- calcs[[1]]
@@ -279,11 +315,11 @@ ss_plan <- function(..., icc = NULL, cluster_size = NULL, n_clusters = NULL, cv 
   }
   alloc <- NULL
   if (!is.null(strata) && length(strata)) {
-    alloc <- if (strata_type == "sizes") allocate_strata(n, sizes = strata, min_n = min_stratum) else
-      allocate_strata(n, props = strata, min_n = min_stratum)
+    alloc <- if (strata_type == "sizes") allocate_strata(n, sizes = strata, min_n = min_stratum, sd = strata_sd) else
+      allocate_strata(n, props = strata, min_n = min_stratum, sd = strata_sd)
     n <- sum(alloc$n)
     steps <- rbind(steps, data.frame(step = "After stratified allocation", n = n,
-                                     detail = sprintf("proportional allocation, rounded up%s",
+                                     detail = sprintf("%s allocation, rounded up%s", if (is.null(alloc$neyman)) "proportional" else "Neyman",
                                                       if (.given(min_stratum)) sprintf(", minimum %s per stratum", .n_fmt(ceiling(min_stratum))) else "")))
   }
   rounded <- NULL
@@ -294,7 +330,7 @@ ss_plan <- function(..., icc = NULL, cluster_size = NULL, n_clusters = NULL, cv 
       room <- if (strata_type == "sizes") unname(floor(strata)) - alloc$n else rep(Inf, nrow(alloc))
       while (sum(extra) < target - n && any(extra < room)) {
         open <- which(extra < room)
-        i <- open[which.min((alloc$n + extra - alloc$proportional)[open])]
+        i <- open[which.min((alloc$n + extra - (alloc$neyman %||% alloc$proportional))[open])]
         extra[i] <- extra[i] + 1
       }
       alloc$n <- alloc$n + extra
@@ -311,7 +347,7 @@ ss_plan <- function(..., icc = NULL, cluster_size = NULL, n_clusters = NULL, cv 
   structure(list(calcs = calcs, labels = labels, required = ns, governing = gov,
                  steps = steps, n = n, groups = groups, deff = deff, cluster = cl,
                  attrition = if (.given(attrition) && attrition > 0) attrition else NULL,
-                 allocation = alloc, min_stratum = min_stratum,
+                 allocation = alloc, min_stratum = min_stratum, strata_sd = if (!is.null(alloc$neyman)) strata_sd,
                  strata_type = if (!is.null(alloc)) strata_type, group_history = ghist,
                  equal_groups = eq, rounded = rounded),
             class = "ssc_plan")
@@ -333,7 +369,7 @@ print.ssc_plan <- function(x, ...) {
   cat(sprintf("  %s  N = %s\n", pad(x$steps$step), num(x$steps$n)), sep = "")
   if (!is.null(x$allocation)) {
     a <- x$allocation
-    cat("\nAllocation by stratum\n")
+    cat(if (is.null(a$neyman)) "\nAllocation by stratum\n" else "\nAllocation by stratum (Neyman)\n")
     cat(sprintf("  %s  %5.1f%%  n = %s%s\n", pad(a$stratum), 100 * a$share, num(a$n),
                 ifelse(nzchar(a$note), paste0("  (", a$note, ")"), "")), sep = "")
   }
@@ -447,8 +483,11 @@ manuscript_text <- function(x, details = TRUE, formulas = TRUE, references = TRU
   if (!is.null(x$allocation)) {
     a <- x$allocation
     has_min <- .given(x$min_stratum)
-    paras <- c(paras, sprintf("The sample was allocated to the %d strata in proportion to their size (n\u2095 = N \u00d7 W\u2095, where W\u2095 is the share of stratum h), rounding up%s: %s. Because of the rounding%s, the allocated total is N = %s.",
-                              nrow(a), if (has_min) sprintf(" and with a minimum of %s participants per stratum", .n_fmt(ceiling(x$min_stratum))) else "",
+    how <- if (is.null(a$neyman)) "in proportion to their size (n\u2095 = N \u00d7 W\u2095, where W\u2095 is the share of stratum h)" else
+      sprintf("by Neyman (optimum) allocation (Cochran, 1977), in proportion to their size times the assumed standard deviation of the outcome, S\u2095 (%s), so that n\u2095 = N \u00d7 W\u2095S\u2095/\u03a3W\u2095S\u2095, where W\u2095 is the share of stratum h",
+              paste0(a$stratum, " = ", vapply(x$strata_sd, .fmt, "", 4), collapse = ", "))
+    paras <- c(paras, sprintf("The sample was allocated to the %d strata %s, rounding up%s: %s. Because of the rounding%s, the allocated total is N = %s.",
+                              nrow(a), how, if (has_min) sprintf(" and with a minimum of %s participants per stratum", .n_fmt(ceiling(x$min_stratum))) else "",
                               paste0(a$stratum, " = ", .n_fmt(a$n), ifelse(nzchar(a$note), paste0(" (", a$note, ")"), ""), collapse = "; "),
                               paste0(if (has_min) " and the minimum per stratum" else "",
                                      if (!is.null(x$rounded)) sprintf(", and the additions for %s equal groups", .n_fmt(x$rounded$groups)) else ""),

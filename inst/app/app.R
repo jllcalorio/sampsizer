@@ -47,16 +47,23 @@ parse_table <- function(s, square = FALSE) {
   }
   stop("Every row must have the same number of values.", call. = FALSE)
 }
-parse_strata <- function(s) {
+parse_strata <- function(s, with_sd = FALSE) {
   rows <- strsplit(trimws(s %||% ""), "\r?\n")[[1]]
   rows <- trimws(rows[nzchar(trimws(rows))])
   if (!length(rows)) stop("Enter at least one stratum.", call. = FALSE)
+  sds <- NULL
+  if (with_sd) {   # Neyman allocation: the last column is the SD
+    sds <- suppressWarnings(as.numeric(trimws(sub("^.*[,;\t]", "", rows))))
+    rows <- trimws(sub("[,;\t][^,;\t]*$", "", rows))
+    if (anyNA(sds) || any(sds <= 0) || !all(grepl("[,;\t]", rows)))
+      stop("For Neyman allocation each stratum line needs a name, a positive number and a positive SD, e.g. 'Grade 7, 300, 12'.", call. = FALSE)
+  }
   val <- suppressWarnings(as.numeric(sub("%$", "", trimws(sub("^.*[,;\t]", "", rows)))))
   nm <- trimws(sub("[,;\t][^,;\t]*$", "", rows))
   if (anyNA(val) || any(val <= 0))
     stop("Each stratum line needs a name and a positive number, e.g. 'Grade 7, 300'.", call. = FALSE)
   nm[!nzchar(nm) | nm == rows] <- paste("Stratum", which(!nzchar(nm) | nm == rows))
-  stats::setNames(val, nm)
+  list(values = stats::setNames(val, nm), sd = sds)
 }
 nz <- function(x) !is.null(x) && length(x) == 1 && !is.na(x)
 opt <- function(x) if (nz(x)) x else NULL
@@ -331,7 +338,8 @@ calc_server <- function(spec, plan) moduleServer(spec$id, function(input, output
               tags$th(HTML(nm)), tags$td(fmt_val(o[[nm]]))))))
   })
   output$es <- renderUI(es_block(res()))
-  output$extra <- renderUI(if (!is.null(spec$extra)) spec$extra(res(), vals()))
+  output$extra <- renderUI(tagList(if (!is.null(res()$note)) div(class = "ss-note mt-2", tags$b("Note. "), res()$note),
+                                    if (!is.null(spec$extra)) spec$extra(res(), vals())))
   output$fixed_out <- renderUI({
     n <- input$fixed_n
     r <- res()
@@ -413,7 +421,7 @@ calc_server <- function(spec, plan) moduleServer(spec$id, function(input, output
       r <- det_val()
       if (!is.null(r$error)) return(showNotification(r$error, type = "error"))
       if (!is.null(r$value)) update_any(spec$inputs, session, spec$es_id, signif(r$value, 6))
-      for (nm in names(r$set)) update_any(spec$inputs, session, nm, r$set[[nm]])
+      for (nm in names(r$set)) update_any(spec$inputs, session, nm, if (is.function(r$set[[nm]])) r$set[[nm]](input[[nm]]) else r$set[[nm]])
       session$sendCustomMessage("ss_modal", list(id = session$ns("det_modal"), action = "hide"))
       showNotification("Transferred to the main window.", type = "message")
     })
@@ -445,12 +453,13 @@ plan_ui <- function() {
                numericInput("cv", lab("Coefficient of variation of center sizes, CV", TIP$cv), 0, 0, 5, 0.05, width = "100%")),
              checkboxInput("use_attr", lab("Attrition, dropout or non-response", TIP$attr), width = "100%"),
              conditionalPanel("input.use_attr", numericInput("attr", "Expected attrition rate (%)", 10, 0, 95, 1, width = "100%")),
-             checkboxInput("use_strata", lab("Stratified (proportional) allocation", TIP$strata), width = "100%"),
+             checkboxInput("use_strata", lab("Stratified allocation (proportional or Neyman)", TIP$strata), width = "100%"),
              conditionalPanel("input.use_strata",
                radioButtons("strata_type", NULL, c("Population size of each stratum" = "sizes",
                                                   "Percentage or proportion of each stratum" = "props"), inline = TRUE, width = "100%"),
                textAreaInput("strata", lab("Strata, one per line: name, value", TIP$strata_tbl),
                              "Grade 7, 300\nGrade 8, 280\nGrade 9, 250\nGrade 10, 30", rows = 5, width = "100%"),
+               checkboxInput("neyman", lab("Neyman (optimum) allocation: add each stratum's SD as a third column", TIP$neyman), width = "100%"),
                numericInput("min_stratum", lab("Minimum per stratum (optional)", TIP$min_stratum), NA, 0, step = 1, width = "100%"))
            ))
     ),
@@ -475,7 +484,7 @@ plan_server <- function(input, output, session, plan) {
     p <- plan()
     validate(need(length(p) > 0, "No analyses yet. Open a calculator, set its inputs and press 'Add to study plan'. Add one entry per planned analysis (e.g. one-way ANOVA and multiple regression)."))
     labels <- vapply(p, function(z) z$label, "")
-    strata <- if (isTRUE(input$use_strata)) tryCatch(parse_strata(input$strata),
+    strata <- if (isTRUE(input$use_strata)) tryCatch(parse_strata(input$strata, isTRUE(input$neyman)),
                                                      error = function(e) validate(need(FALSE, conditionMessage(e))))
     deff <- isTRUE(input$use_deff)
     tryCatch(ss_plan(lapply(p, `[[`, "calc"),
@@ -484,7 +493,7 @@ plan_server <- function(input, output, session, plan) {
                      n_clusters = if (deff && input$deff_mode == "number") input$k,
                      cv = if (deff && nz(input$cv)) input$cv else 0,
                      attrition = if (isTRUE(input$use_attr) && nz(input$attr)) input$attr / 100,
-                     strata = strata, strata_type = input$strata_type %||% "sizes",
+                     strata = strata$values, strata_sd = strata$sd, strata_type = input$strata_type %||% "sizes",
                      min_stratum = opt(input$min_stratum),
                      labels = if (any(nzchar(labels))) labels),
              error = function(e) validate(need(FALSE, conditionMessage(e))))
@@ -523,16 +532,19 @@ plan_server <- function(input, output, session, plan) {
   output$plan_alloc <- renderUI({
     a <- obj()$allocation
     if (is.null(a)) return(NULL)
-    tagList(h6("Allocation by stratum"),
+    ney <- !is.null(a$neyman)
+    tagList(h6(if (ney) "Allocation by stratum (Neyman)" else "Allocation by stratum"),
             tags$table(class = "table table-sm ss-out ss-alloc",
                        tags$thead(tags$tr(tags$th("Stratum"), tags$th(class = "ss-num", "Share"), tags$th(class = "ss-num", "Proportional"),
-                                          tags$th(class = "ss-num", "n"), tags$th("Note"))),
+                                          if (ney) tags$th(class = "ss-num", "Neyman"), tags$th(class = "ss-num", "n"), tags$th("Note"))),
                        tags$tbody(lapply(seq_len(nrow(a)), function(i) tags$tr(
                          tags$td(a$stratum[i]), tags$td(class = "ss-num", sprintf("%.1f%%", 100 * a$share[i])),
-                         tags$td(class = "ss-num", sprintf("%.1f", a$proportional[i])), tags$td(class = "ss-num", tags$b(format(a$n[i], big.mark = ","))),
+                         tags$td(class = "ss-num", sprintf("%.1f", a$proportional[i])), if (ney) tags$td(class = "ss-num", sprintf("%.1f", a$neyman[i])),
+                         tags$td(class = "ss-num", tags$b(format(a$n[i], big.mark = ","))),
                          tags$td(class = "small", a$note[i])))),
                        tags$tfoot(tags$tr(tags$th("Total"), tags$th(class = "ss-num", sprintf("%.1f%%", 100 * sum(a$share))),
                                           tags$th(class = "ss-num", sprintf("%.1f", sum(a$proportional))),
+                                          if (ney) tags$th(class = "ss-num", sprintf("%.1f", sum(a$neyman))),
                                           tags$th(class = "ss-num", format(sum(a$n), big.mark = ",")), tags$th("")))))
   })
   # bar charts grow with their number of bars, so two-line labels never crowd each other

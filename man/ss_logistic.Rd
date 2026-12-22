@@ -66,6 +66,12 @@ the event probability when X has no effect (for a binary X, the outcome
 rate in the reference group X = 0), and \eqn{p_2} = Pr(Y=1|X=1) under H1 (the
 outcome rate when X = 1, or one unit above X = 0). The odds ratio is
 \eqn{OR = [p_2/(1-p_2)]/[p_1/(1-p_1)]}.
+
+For a fixed N, the power of the Wald test rises with the odds ratio only up
+to a point and then falls (Hauck & Donner, 1977), so a very extreme odds
+ratio can need a larger N than a moderate one. When the odds ratio lies past
+that point, the result carries a \code{note} (shown by \code{print()} and added to
+the manuscript sentence).
 }
 \examples{
 ss_logistic()
@@ -81,6 +87,10 @@ Faul, F., Erdfelder, E., Buchner, A., & Lang, A.-G. (2009). Statistical
 power analyses using G*Power 3.1: Tests for correlation and regression
 analyses. \emph{Behavior Research Methods}, 41(4), 1149-1160.
 \doi{10.3758/BRM.41.4.1149}
+
+Hauck, W. W., & Donner, A. (1977). Wald's test as applied to hypotheses in
+logit analysis. \emph{Journal of the American Statistical Association},
+72(360a), 851-853. \doi{10.1080/01621459.1977.10479969}
 
 Hsieh, F. Y., Bloch, D. A., & Larsen, M. D. (1998). A simple method of
 sample size calculation for linear and logistic regression. \emph{Statistics in

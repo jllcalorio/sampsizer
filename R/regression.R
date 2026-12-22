@@ -203,6 +203,12 @@ ss_regression <- function(f2 = 0.15, predictors = 5, tested = predictors,
 #' outcome rate when X = 1, or one unit above X = 0). The odds ratio is
 #' \eqn{OR = [p_2/(1-p_2)]/[p_1/(1-p_1)]}.
 #'
+#' For a fixed N, the power of the Wald test rises with the odds ratio only up
+#' to a point and then falls (Hauck & Donner, 1977), so a very extreme odds
+#' ratio can need a larger N than a moderate one. When the odds ratio lies past
+#' that point, the result carries a `note` (shown by `print()` and added to
+#' the manuscript sentence).
+#'
 #' @param or Odds ratio for a one-unit increase in X, i.e. exposed (X = 1)
 #'   versus reference (X = 0) for a binary X. G*Power default 1.5. Ignored
 #'   when `prob_h1` is given.
@@ -235,6 +241,10 @@ ss_regression <- function(f2 = 0.15, predictors = 5, tested = predictors,
 #' power analyses using G*Power 3.1: Tests for correlation and regression
 #' analyses. *Behavior Research Methods*, 41(4), 1149-1160.
 #' \doi{10.3758/BRM.41.4.1149}
+#'
+#' Hauck, W. W., & Donner, A. (1977). Wald's test as applied to hypotheses in
+#' logit analysis. *Journal of the American Statistical Association*,
+#' 72(360a), 851-853. \doi{10.1080/01621459.1977.10479969}
 #'
 #' Hsieh, F. Y., Bloch, D. A., & Larsen, M. D. (1998). A simple method of
 #' sample size calculation for linear and logistic regression. *Statistics in
@@ -346,12 +356,15 @@ ss_logistic <- function(or = 1.5, prob_h0 = 0.2, prob_h1 = NULL, alpha = 0.05,
     tex <- gsub("\\alpha/2", "\\alpha", tex, fixed = TRUE)
   }
   pr <- function(x) .apa(x, 3, FALSE)
+  # Hauck-Donner effect: past some odds ratio the Wald test loses power as the effect grows
+  hd <- isTRUE(.safe(pf)(n, exp(1.05 * b1)) < pf(n))
   sentence <- sprintf(
     "For the binary logistic regression, an a priori power analysis (%s Wald z test; %s) indicated that a total sample size of N = %s was required to detect an odds ratio of OR = %s%s, corresponding to Pr(Y = 1 | X = 1) = %s versus %s under H\u2080, with \u03b1 = %s and power (1 \u2212 \u03b2) = %s (actual power = %s). The predictor was assumed to follow a %s distribution%s.",
     if (tails == 2) "two-tailed" else "one-tailed", .method_label(method), .n_fmt(n),
     .apa(or, 2), .es_phrase(es), pr(p2), pr(prob_h0), .apa(alpha, 2, FALSE),
     .apa(power, 2, FALSE), pr(pf(n)), tolower(.x_label(xd)),
     if (r2_other > 0) sprintf(" and its R\u00b2 with the other covariates to be %s", .apa(r2_other, 2, FALSE)) else "")
+  if (hd) sentence <- paste(sentence, "The assumed odds ratio lies beyond the value at which the Wald test is most powerful (Hauck & Donner, 1977), so the required sample size increases with the odds ratio.")
   .ssc(test = "Logistic regression", name = "binary logistic regression",
        inputs = inputs, outputs = outputs, n = n, power = pf(n), es = es,
        method = paste(c(.method_label(method), note), collapse = ". "),
@@ -362,7 +375,8 @@ ss_logistic <- function(or = 1.5, prob_h0 = 0.2, prob_h1 = NULL, alpha = 0.05,
        es_axis = .axis("OR", or, ratio = TRUE),
        symbols = if (method == "hsieh") {
          c("N", "z_a", "z_b", if (x_dist == "normal") c("p1_logit", "beta1_logit") else c("p1_logit", "p2_logit", "pbar", "B_prop"), "R2_other")
-       } else c("z_wald", "beta1_logit", "se", "m1", "s1", "N", "R2_other", "v1", "v0", "a_vc", "z_a", "z_b", "OR"))
+       } else c("z_wald", "beta1_logit", "se", "m1", "s1", "N", "R2_other", "v1", "v0", "a_vc", "z_a", "z_b", "OR"),
+       note = if (hd) "The odds ratio lies beyond the value at which the Wald test is most powerful (Hauck & Donner, 1977): at this N, an odds ratio further from 1 would give less power, so the required N grows with the effect. Check that so extreme an odds ratio is plausible; a likelihood-ratio test does not lose power this way.")
 }
 
 # Poisson regression ---------------------------------------------------------

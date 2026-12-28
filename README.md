@@ -44,7 +44,7 @@ sampsizer::run_app()
 | ANOVA | one-way · factorial (two-way) and ANCOVA · repeated measures (within) · mixed ANOVA between effect · mixed ANOVA group × time interaction |
 | Categorical | χ² test of independence and goodness of fit · McNemar test (paired yes/no outcome) |
 | Surveys | proportion / prevalence (Cochran) · mean (Cochran) · Slovin / Yamane · Krejcie & Morgan |
-| Clinical & epi | diagnostic accuracy: sensitivity and specificity (Buderer) or AUC (Hajian-Tilaki) · case-control · cohort / two proportions · rare diseases and events |
+| Clinical & epi | diagnostic accuracy: sensitivity and specificity (Buderer) or AUC, estimated or tested (Hajian-Tilaki) · case-control · cohort / two proportions · rare diseases and events |
 | Study plan | several analyses (largest N wins) · design effect for multi-center or cluster designs · attrition · stratified (proportional or Neyman) allocation with a minimum per stratum · manuscript text |
 
 Defaults: two-tailed tests, α = .05 and power = .80. All other defaults follow
@@ -62,6 +62,7 @@ ss_logistic(or = 1.5, prob_h0 = 0.2)              # binary predictor
 ss_mcnemar(or = 2, p_disc = 0.3)                  # paired yes/no outcome: N pairs
 ss_anova_rm(f = 0.25, measurements = 3, es_spec = "cohen")  # G*Power "as in Cohen (1988)"
 ss_diagnostic(auc = 0.80, precision = 0.05)       # AUC with a 95% CI of ±0.05
+ss_diagnostic(auc = 0.80, auc0 = 0.70)            # test AUC = 0.80 against 0.70
 
 x <- ss_ttest_ind(d = 0.5)
 ss_power(x, n = 100)                              # power with N = 100 (post hoc)
@@ -91,7 +92,8 @@ and Poisson regression (Demidenko, Hsieh, Signorini), t tests, the A.R.E.
 method for Wilcoxon tests, one-way, factorial and repeated-measures ANOVA, and
 the exact McNemar test. The case-control and cohort formulas are checked against
 the examples in OpenEpi's documentation, the AUC sample sizes against
-Hajian-Tilaki's (2014) Table 5, and the "as in Cohen (1988)" repeated-measures
+Hajian-Tilaki's (2014) Table 5 and, for the test against a null AUC, the
+part of her Table 6 that follows her Eq. 7.5, and the "as in Cohen (1988)" repeated-measures
 option against the G*Power result in Lakens (2013).
 
 Power for the t, F and χ² tests is computed with the

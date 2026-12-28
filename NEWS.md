@@ -16,7 +16,9 @@
   (`es_spec = "cohen"`, λ = f²N; reproduces Lakens's (2013) N = 8).
 * `ss_diagnostic(auc = )` gives the sample size for estimating the area under
   the ROC curve with a chosen confidence-interval width (binormal variance;
-  Hajian-Tilaki, 2014), for prospective and case-control designs.
+  Hajian-Tilaki, 2014), for prospective and case-control designs, and
+  `ss_diagnostic(auc = , auc0 = )` the sample size for testing the AUC against a
+  null value (Hajian-Tilaki's Eq. 7.5), with post hoc power and plots.
 * `allocate_strata(sd = )` and `ss_plan(strata_sd = )` use Neyman (optimum)
   allocation (Cochran, 1977); a stratum allocated more than it has is sampled
   in full and its surplus goes to the other strata.

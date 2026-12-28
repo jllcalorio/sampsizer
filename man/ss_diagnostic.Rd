@@ -11,7 +11,10 @@ ss_diagnostic(
   precision = 0.05,
   conf = 0.95,
   design = c("prospective", "case-control"),
-  auc = NULL
+  auc = NULL,
+  auc0 = NULL,
+  alpha = 0.05,
+  power = 0.8
 )
 }
 \arguments{
@@ -32,6 +35,14 @@ given.}
 
 \item{auc}{Expected area under the ROC curve, between 0 and 1. If given,
 the sample size is for estimating the AUC instead of Se and Sp.}
+
+\item{auc0}{Null value of the AUC, between 0 and 1. If given with \code{auc},
+the sample size is for testing the AUC against \code{auc0}; \code{precision} and
+\code{conf} are then not used.}
+
+\item{alpha}{Two-sided significance level of the test against \code{auc0}.}
+
+\item{power}{Desired power of the test against \code{auc0}.}
 }
 \value{
 An object of class \code{ssc}.
@@ -40,7 +51,8 @@ An object of class \code{ssc}.
 Buderer's (1996) method for estimating sensitivity (Se) and specificity
 (Sp) with a confidence interval of half-width W, or, when \code{auc} is given,
 the sample size for estimating the area under the ROC curve (AUC) with a
-confidence interval of half-width W (Hajian-Tilaki, 2014).
+confidence interval of half-width W, or, when \code{auc0} is also given, for
+testing the AUC against the null value \code{auc0} (Hajian-Tilaki, 2014).
 }
 \details{
 \itemize{
@@ -60,12 +72,20 @@ binormal variance \eqn{V(AUC) = 0.0099 e^{-a^2/2}[(5a^2 + 8) + (a^2 + 8)/R]},
 diseased participant (Hajian-Tilaki, 2014). The prospective design has
 \eqn{R = (1 - P)/P} and \eqn{N = n_D/P}; the case-control design recruits
 equal numbers (\eqn{R = 1}, \eqn{N = 2 n_D}), as in Hajian-Tilaki's tables.
+
+To test \eqn{H_0: AUC = AUC_0} (two-sided) with power \eqn{1 - \beta},
+\eqn{n_D = [z_{1-\alpha/2}\sqrt{V(AUC_0)} + z_{1-\beta}\sqrt{V(AUC)}]^2/(AUC - AUC_0)^2}
+(Hajian-Tilaki, 2014, Eq. 7.5), with the same variance and designs. Her
+Table 6 agrees with this equation only in part (for example, 108 per
+group for \eqn{AUC_0 = 0.70} and AUC = 0.80); sampsizer follows the
+equation, whose binormal variance reproduces her Table 7.
 }
 \examples{
 ss_diagnostic()
 ss_diagnostic(prevalence = 0.01)
 ss_diagnostic(design = "case-control")
 ss_diagnostic(auc = 0.80, precision = 0.05)
+ss_diagnostic(auc = 0.80, auc0 = 0.70, design = "case-control")
 }
 \references{
 Buderer, N. M. F. (1996). Statistical methodology: I. Incorporating the

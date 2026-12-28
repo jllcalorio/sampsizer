@@ -116,6 +116,7 @@
   n_D = c("n_{D}", "n(D)", "number of diseased participants"),
   n_ND = c("n_{\\bar D}", "n(D\u0304)", "number of non-diseased participants"),
   AUC = c("AUC", "AUC", "expected area under the ROC curve"),
+  AUC0 = c("AUC_{0}", "AUC\u2080", "area under the ROC curve under the null hypothesis"),
   V_auc = c("V(AUC)", "V(AUC)", "variance of the estimated AUC per diseased participant (binormal model)"),
   a_bin = c("a", "a", "binormal separation parameter of the ROC curve"),
   R_ratio = c("R", "R", "number of non-diseased participants per diseased participant"),

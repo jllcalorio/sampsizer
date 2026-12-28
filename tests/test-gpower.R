@@ -77,6 +77,12 @@ stopifnot(ss_chisq(0.3, 1)$n == 88, ss_proportion()$n == 385, ss_slovin(1000)$n 
 auc <- function(a, w) ss_diagnostic(auc = a, precision = w, design = "case-control")$groups[[1]]
 stopifnot(auc(0.60, 0.03) == 665, auc(0.98, 0.03) == 42, auc(0.60, 0.05) == 240, auc(0.95, 0.05) == 50,
           ss_diagnostic(auc = 0.8, prevalence = 0.5)$n == 2 * auc(0.8, 0.05))
+# AUC tested against AUC0 (Eq. 7.5), per group: Table 6 at AUC0 = .70 (most of Table 6 does not follow
+# Eq. 7.5; its binormal variance does reproduce Table 7); power_fun() and ss_sensitivity() invert it
+t6 <- function(d) ss_diagnostic(auc = 0.70 + d, auc0 = 0.70, design = "case-control")$groups[[1]]
+x <- ss_diagnostic(auc = 0.85, auc0 = 0.75, prevalence = 0.3)
+stopifnot(t6(0.10) == 108, t6(0.12) == 74, t6(0.15) == 46, x$power >= 0.80,
+          x$power_fun(x$n - 2) < 0.80, near(x$power_fun(400, ss_sensitivity(x, 400)), 0.80, 1e-8))
 # Case-control and cohort studies, Kelsey / Fleiss / Fleiss with continuity correction (OpenEpi
 # documentation); with 2 controls per case the controls come from the unrounded number of cases
 g <- function(fun, ...) vapply(c("kelsey", "fleiss", "fleiss_cc"), function(m) fun(..., method = m)$groups, c(0, 0))
@@ -156,7 +162,8 @@ stopifnot(identical(sampsizer:::.tex_text("z\u2081\u208b\u03b1/\u2082, R\u00b2, 
 fns <- setdiff(ls("package:sampsizer", pattern = "^ss_"),
                c("ss_plan", "ss_formulas", "ss_references", "ss_power", "ss_sensitivity"))
 tex <- c(vapply(fns, function(f) manuscript_text(do.call(f, list()), format = "latex"), ""),
-         manuscript_text(p, format = "latex"),
+         manuscript_text(p, format = "latex"), manuscript_text(ss_diagnostic(auc = 0.8), format = "latex"),
+         manuscript_text(ss_diagnostic(auc = 0.8, auc0 = 0.7), format = "latex"),
          manuscript_text(ss_plan(ss_ttest_ind(0.5, test = "wilcoxon"), ss_correlation(0.3, method = "spearman"),
                                  ss_anova_rm(0.25, 2, 3, 0.5, effect = "interaction"), icc = 0.05, cluster_size = 20),
                          format = "latex"))
@@ -170,7 +177,8 @@ calcs <- c(lapply(fns, function(f) do.call(f, list())),
                 ss_anova_rm(effect = "between", es_spec = "cohen"),
                 ss_proportion(relative = TRUE, population = 500), ss_rule_of_thumb(type = "epv"),
                 ss_cohort(method = "kelsey"), ss_rare_event(0.01, population = 500), ss_diagnostic(auc = 0.8),
-                ss_diagnostic(auc = 0.8, design = "case-control")))
+                ss_diagnostic(auc = 0.8, design = "case-control"), ss_diagnostic(auc = 0.8, auc0 = 0.7),
+                ss_diagnostic(auc = 0.8, auc0 = 0.7, design = "case-control")))
 keys <- c(unlist(lapply(calcs, `[[`, "symbols")),
           unlist(lapply(ss_formulas(ss_plan(ss_anova_oneway(), icc = 0.05, cluster_size = 10, attrition = 0.1,
                                             strata = c(A = 100, B = 50), min_stratum = 20, strata_sd = c(3, 4)))$blocks, `[[`, "symbols")))
@@ -181,4 +189,5 @@ err <- function(expr) inherits(tryCatch(expr, error = function(e) e), "error")
 stopifnot(err(ss_ttest_ind(d = -0.5)), err(ss_correlation(rho = 0.3, rho0 = 0.3)), err(ss_mcnemar(or = 1)),
           err(ss_plan(ss_ttest_ind(), attrition = 1)), err(ss_plan(ss_ttest_ind(), labels = 1)),
           err(es_or(p0 = 0, p1 = 0.2)), err(ss_power(ss_proportion(), 100)), err(ss_power(x, 10.5)),
-          err(allocate_strata(100, sizes = c(A = 10.5, B = 20))), err(allocate_strata(100, sizes = c(A = 10, B = 20), sd = 1)))
+          err(allocate_strata(100, sizes = c(A = 10.5, B = 20))), err(allocate_strata(100, sizes = c(A = 10, B = 20), sd = 1)),
+          err(ss_diagnostic(auc0 = 0.7)), err(ss_diagnostic(auc = 0.7, auc0 = 0.7)))

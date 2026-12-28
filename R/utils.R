@@ -293,7 +293,7 @@ ss_sensitivity <- function(x, n, power = x$target) {
   }
   sym <- c("\u03b1" = "\\alpha", "\u03b2" = "\\beta", "\u03b4" = "\\delta", "\u03b5" = "\\varepsilon",
            "\u03b7" = "\\eta", "\u03bb" = "\\lambda", "\u03bc" = "\\mu", "\u03c0" = "\\pi", "\u03c1" = "\\rho",
-           "\u03c3" = "\\sigma", "\u03a3" = "\\Sigma", "\u03c4" = "\\tau", "\u03c7" = "\\chi",
+           "\u03c3" = "\\sigma", "\u03a3" = "\\Sigma", "\u03a6" = "\\Phi", "\u03c4" = "\\tau", "\u03c7" = "\\chi",
            "\u2212" = "-", "\u00b1" = "\\pm", "\u00d7" = "\\times", "\u00b7" = "\\cdot", "\u221a" = "\\surd",
            "\u2248" = "\\approx", "\u2264" = "\\leq", "\u2265" = "\\geq", "\u2308" = "\\lceil",
            "\u2309" = "\\rceil", "\u2032" = "'", "\u00bd" = "\\frac{1}{2}")

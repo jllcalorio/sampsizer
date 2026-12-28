@@ -53,9 +53,9 @@ TIP <- list(
 )
 
 inp_tails <- function() sel("tails", "Tail(s)", c("Two-tailed" = "2", "One-tailed" = "1"), "2", TIP$tails)
-inp_alpha <- function() num("alpha", "Significance level, α", 0.05, TIP$alpha, 0, 0.5, 0.01)
-inp_power <- function() num("power", "Power, 1 − β", 0.80, TIP$power, 0.5, 0.9999, 0.01)
-inp_conf <- function() num("conf", "Confidence level", 0.95, TIP$conf, 0.5, 0.999, 0.01)
+inp_alpha <- function(cond = NULL) num("alpha", "Significance level, α", 0.05, TIP$alpha, 0, 0.5, 0.01, cond = cond)
+inp_power <- function(cond = NULL) num("power", "Power, 1 − β", 0.80, TIP$power, 0.5, 0.9999, 0.01, cond = cond)
+inp_conf <- function(cond = NULL) num("conf", "Confidence level", 0.95, TIP$conf, 0.5, 0.999, 0.01, cond = cond)
 inp_pop <- function() num("population", "Population size, N (optional)", NA, TIP$population, 1, step = 1)
 
 X_CHOICES <- c("Binomial (binary X)" = "binomial", "Normal (continuous X)" = "normal",
@@ -955,23 +955,28 @@ specs <- c(specs, list(
     title = "Diagnostic accuracy: sensitivity and specificity or AUC",
     gpower = "Not in G*Power — Buderer (1996); Hajian-Tilaki (2014)",
     aka = "Diagnostic accuracy study, validation of a screening test, sensitivity and specificity estimation, ROC analysis (STARD).",
-    when = "Use to estimate a test's sensitivity and specificity, or the area under its ROC curve (AUC), with a chosen confidence-interval width. For <b>rare diseases</b>, a prevalence-based (prospective) sample becomes huge: recruit cases and non-cases separately (case-control design).",
+    when = "Use to estimate a test's sensitivity and specificity, or the area under its ROC curve (AUC), with a chosen confidence-interval width, or to show that its AUC exceeds a null value. For <b>rare diseases</b>, a prevalence-based (prospective) sample becomes huge: recruit cases and non-cases separately (case-control design).",
     inputs = list(
-      sel("measure", "What to estimate", c("Sensitivity and specificity (Buderer, 1996)" = "sesp", "Area under the ROC curve, AUC (Hajian-Tilaki, 2014)" = "auc"), "sesp",
-          "<b>Sensitivity and specificity</b>: for a test with a positive/negative result. <b>AUC</b>: for a test with a continuous or ordinal result (a score, a biomarker level), summarised by the area under its ROC curve; the variance comes from the binormal model (Hajian-Tilaki, 2014)."),
+      sel("measure", "What to calculate", c("Estimate sensitivity and specificity (Buderer, 1996)" = "sesp", "Estimate the area under the ROC curve, AUC (Hajian-Tilaki, 2014)" = "auc",
+                                            "Test the AUC against a null value, AUC₀ (Hajian-Tilaki, 2014)" = "auc_test"), "sesp",
+          "<b>Sensitivity and specificity</b>: for a test with a positive/negative result. <b>AUC</b>: for a test with a continuous or ordinal result (a score, a biomarker level), summarised by the area under its ROC curve; the variance comes from the binormal model (Hajian-Tilaki, 2014). <b>Estimate</b> sizes the study for a confidence interval of a chosen width; <b>Test</b> sizes it to show, with the chosen power, that the AUC differs from AUC₀."),
       sel("design", "Recruitment design", c("Prospective (uses prevalence)" = "prospective", "Case-control (separate recruitment)" = "case-control"), "prospective",
           "<b>Prospective</b>: everyone eligible is tested, so the number of diseased depends on the prevalence (Buderer, 1996). <b>Case-control</b>: known cases and non-cases are recruited separately — needed for rare diseases (Hajian-Tilaki, 2014)."),
       num("sens", "Expected sensitivity, Se", 0.90, "Proportion of diseased people the test detects, from previous validation studies (e.g. 'sensitivity 90% (95% CI 84–94%)').", 0.01, 0.999, 0.01, cond = "input.measure == 'sesp'"),
       num("spec", "Expected specificity, Sp", 0.85, "Proportion of non-diseased people the test correctly rules out.", 0.01, 0.999, 0.01, cond = "input.measure == 'sesp'"),
-      num("auc", "Expected AUC", 0.80, "Area under the ROC curve expected for the test, from earlier studies (e.g. 'AUC 0.80, 95% CI 0.74–0.86'). 0.5 is chance; 1 is perfect discrimination. The case-control design recruits equal numbers of diseased and non-diseased participants.", 0.01, 0.99, 0.01, cond = "input.measure == 'auc'"),
+      num("auc", "Expected AUC", 0.80, "Area under the ROC curve expected for the test, from earlier studies (e.g. 'AUC 0.80, 95% CI 0.74–0.86'). 0.5 is chance; 1 is perfect discrimination. The case-control design recruits equal numbers of diseased and non-diseased participants.", 0.01, 0.99, 0.01, cond = "input.measure != 'sesp'"),
+      num("auc0", "Null value, AUC₀", 0.70, "The AUC the test has to beat: that of the test in current use, or the lowest accuracy that would be useful. AUC₀ = 0.5 only shows that the test discriminates better than chance, which is rarely enough.", 0.01, 0.99, 0.01, cond = "input.measure == 'auc_test'"),
       num("prev", "Prevalence of the disease, P", 0.20, "Proportion with the disease in the population that will be tested (from epidemiological data).", 0, 1, 0.01, cond = "input.design == 'prospective'"),
-      num("prec", "Precision, W (half-width of the 95% CI)", 0.05, "±0.05 is a common precision; ±0.10 may do for pilot or feasibility studies. Smaller W needs more participants.", 0, 0.25, 0.01),
-      inp_conf()),
+      num("prec", "Precision, W (half-width of the 95% CI)", 0.05, "±0.05 is a common precision; ±0.10 may do for pilot or feasibility studies. Smaller W needs more participants.", 0, 0.25, 0.01, cond = "input.measure != 'auc_test'"),
+      inp_conf("input.measure != 'auc_test'"),
+      inp_alpha("input.measure == 'auc_test'"), inp_power("input.measure == 'auc_test'")),
     calc = function(v) ss_diagnostic(sens = v$sens, spec = v$spec, prevalence = v$prev, precision = v$prec, conf = v$conf, design = v$design,
-                                      auc = if (v$measure == "auc") v$auc),
-    plots = c("Sample size by prevalence" = "curve", "Se × Sp heatmap (Se and Sp only)" = "heatmap"),
+                                      auc = if (v$measure != "sesp") v$auc, auc0 = if (v$measure == "auc_test") v$auc0,
+                                      alpha = v$alpha, power = v$power),
+    plots = c("Sample size by prevalence" = "curve", "Power curve (AUC test)" = "power", "Distributions (AUC test)" = "dist",
+              "Se × Sp heatmap (Se and Sp only)" = "heatmap"),
     extra = function(r, v) {
-      if (v$measure == "auc") return(NULL)
+      if (v$measure != "sesp") return(NULL)
       sens_txt <- if (v$sens < 0.75) "relatively low: a notable share of true cases may be missed (false negatives); consider whether this is clinically acceptable." else
         if (v$sens <= 0.85) "within the typical acceptable range (75–85%) for many screening tests." else
           "high, which minimises missed cases; check that the paired specificity remains acceptable."
@@ -986,7 +991,8 @@ specs <- c(specs, list(
                            "2 × 2 tables of test result by disease status: Se = TP/(TP + FN), Sp = TN/(TN + FP).",
                            "Prevalence in the target population from surveys or registries.",
                            paste("For a continuous or ordinal test,", ex("AUC 0.80 (95% CI 0.74–0.86)"), "from ROC analyses of the same test.")),
-                  map = list(c("Expected Se, Sp", "From similar validation studies."), c("Expected AUC", "From ROC analyses of the same test in a similar population."), c("Prevalence", "Target population (prospective design only)."),
+                  map = list(c("Expected Se, Sp", "From similar validation studies."), c("Expected AUC", "From ROC analyses of the same test in a similar population."),
+                             c("Null value AUC₀", "AUC of the test in current use, or the lowest AUC that would change practice (AUC test only)."), c("Prevalence", "Target population (prospective design only)."),
                              c("Precision W", "±0.05 common; ±0.10 for pilots.")),
                   missing = c("For rare diseases, use the case-control design here, or see <b>Rare diseases & events</b>."))
   ),

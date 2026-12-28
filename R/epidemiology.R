@@ -5,7 +5,8 @@
 #' Buderer's (1996) method for estimating sensitivity (Se) and specificity
 #' (Sp) with a confidence interval of half-width W, or, when `auc` is given,
 #' the sample size for estimating the area under the ROC curve (AUC) with a
-#' confidence interval of half-width W (Hajian-Tilaki, 2014).
+#' confidence interval of half-width W, or, when `auc0` is also given, for
+#' testing the AUC against the null value `auc0` (Hajian-Tilaki, 2014).
 #'
 #' * `design = "prospective"` (cross-sectional / consecutive recruitment):
 #'   disease prevalence P determines how many diseased and non-diseased
@@ -23,6 +24,13 @@
 #' \eqn{R = (1 - P)/P} and \eqn{N = n_D/P}; the case-control design recruits
 #' equal numbers (\eqn{R = 1}, \eqn{N = 2 n_D}), as in Hajian-Tilaki's tables.
 #'
+#' To test \eqn{H_0: AUC = AUC_0} (two-sided) with power \eqn{1 - \beta},
+#' \eqn{n_D = [z_{1-\alpha/2}\sqrt{V(AUC_0)} + z_{1-\beta}\sqrt{V(AUC)}]^2/(AUC - AUC_0)^2}
+#' (Hajian-Tilaki, 2014, Eq. 7.5), with the same variance and designs. Her
+#' Table 6 agrees with this equation only in part (for example, 108 per
+#' group for \eqn{AUC_0 = 0.70} and AUC = 0.80); sampsizer follows the
+#' equation, whose binormal variance reproduces her Table 7.
+#'
 #' @param sens Expected sensitivity (default 0.90); not used when `auc` is
 #'   given.
 #' @param spec Expected specificity (default 0.85); not used when `auc` is
@@ -34,6 +42,11 @@
 #' @param design `"prospective"` or `"case-control"`.
 #' @param auc Expected area under the ROC curve, between 0 and 1. If given,
 #'   the sample size is for estimating the AUC instead of Se and Sp.
+#' @param auc0 Null value of the AUC, between 0 and 1. If given with `auc`,
+#'   the sample size is for testing the AUC against `auc0`; `precision` and
+#'   `conf` are then not used.
+#' @param alpha Two-sided significance level of the test against `auc0`.
+#' @param power Desired power of the test against `auc0`.
 #' @return An object of class `ssc`.
 #' @references
 #' Buderer, N. M. F. (1996). Statistical methodology: I. Incorporating the
@@ -49,12 +62,15 @@
 #' ss_diagnostic(prevalence = 0.01)
 #' ss_diagnostic(design = "case-control")
 #' ss_diagnostic(auc = 0.80, precision = 0.05)
+#' ss_diagnostic(auc = 0.80, auc0 = 0.70, design = "case-control")
 #' @export
 ss_diagnostic <- function(sens = 0.90, spec = 0.85, prevalence = 0.20,
                           precision = 0.05, conf = 0.95,
-                          design = c("prospective", "case-control"), auc = NULL) {
+                          design = c("prospective", "case-control"), auc = NULL,
+                          auc0 = NULL, alpha = 0.05, power = 0.80) {
   design <- match.arg(design)
   .chk(prevalence, "prevalence", 0, 1, TRUE, TRUE)
+  if (.given(auc0)) return(.diag_auc_test(auc, auc0, prevalence, alpha, power, design == "case-control"))
   .chk(precision, "precision", 0, 0.5, TRUE, TRUE)
   .chk(conf, "conf", 0, 1, TRUE, TRUE)
   z <- .zconf(conf)
@@ -119,11 +135,18 @@ ss_diagnostic <- function(sens = 0.90, spec = 0.85, prevalence = 0.20,
                     }, range = c(0.005, 0.95), log = TRUE))
 }
 
+# Binormal variance of the estimated AUC times the number diseased, with r non-diseased per
+# diseased participant and an SD ratio of 1 (Hajian-Tilaki, 2014, Eq. A3).
+.v_auc <- function(auc, r) {
+  a <- 1.414 * stats::qnorm(auc)
+  0.0099 * exp(-a^2 / 2) * ((5 * a^2 + 8) + (a^2 + 8) / r)
+}
+
 # ss_diagnostic(auc = ): AUC estimated with CI half-width W (Hajian-Tilaki, 2014, binormal variance).
 .diag_auc <- function(auc, prevalence, precision, conf, z, cc) {
   .chk(auc, "auc", 0, 1, TRUE, TRUE)
   a <- 1.414 * stats::qnorm(auc)
-  v_auc <- function(r) 0.0099 * exp(-a^2 / 2) * ((5 * a^2 + 8) + (a^2 + 8) / r)
+  v_auc <- function(r) .v_auc(auc, r)
   n_dis <- function(p) z^2 * v_auc(if (cc) 1 else (1 - p) / p) / precision^2
   nd <- ceiling(n_dis(prevalence) - 1e-9)
   n <- if (cc) 2 * nd else ceiling(n_dis(prevalence) / prevalence - 1e-9)
@@ -154,6 +177,63 @@ ss_diagnostic <- function(sens = 0.90, spec = 0.85, prevalence = 0.20,
                                    if (cc) "R = 1 (equal numbers recruited separately) and N = 2\u00b7n(diseased)." else "R = (1 \u2212 P)/P and N = n(diseased)/P.")),
        sentence = sentence, refs = "hajian2014", precision = TRUE,
        symbols = c("n_D", "z_conf", "V_auc", "W_prec", "a_bin", "R_ratio", "Phi_inv", "AUC", if (!cc) "P_prev", "N"),
+       curve = list(xlab = "Prevalence P", x = prevalence,
+                    fun = function(p) if (cc) rep(n, length(p)) else ceiling(n_dis(p) / p - 1e-9),
+                    range = c(0.005, 0.95), log = TRUE))
+}
+
+# ss_diagnostic(auc0 = ): H0 AUC = AUC0 against the expected AUC (Hajian-Tilaki, 2014, Eq. 7.5),
+# with the binormal variance at AUC0 under H0 and at the expected AUC under H1.
+.diag_auc_test <- function(auc, auc0, prevalence, alpha, power, cc) {
+  if (!.given(auc)) stop("Give `auc`, the expected AUC, with `auc0`.", call. = FALSE)
+  .chk(auc, "auc", 0, 1, TRUE, TRUE)
+  .chk(auc0, "auc0", 0, 1, TRUE, TRUE)
+  if (abs(auc - auc0) < 1e-8) stop("`auc` must differ from `auc0`.", call. = FALSE)
+  .chk_ap(alpha, power)
+  za <- stats::qnorm(1 - alpha / 2)
+  zb <- stats::qnorm(power)
+  r_of <- function(p) if (cc) 1 else (1 - p) / p
+  n_dis <- function(p) (za * sqrt(.v_auc(auc0, r_of(p))) + zb * sqrt(.v_auc(auc, r_of(p))))^2 / (auc - auc0)^2
+  nd <- ceiling(n_dis(prevalence) - 1e-9)
+  n <- if (cc) 2 * nd else ceiling(n_dis(prevalence) / prevalence - 1e-9)
+  r <- r_of(prevalence)
+  v0 <- .v_auc(auc0, r)
+  # (estimated AUC - AUC0)/SE under H0 is N(0, 1) under H0 and N(m1, s1) under H1
+  m1 <- function(n, es) (es - auc0) * sqrt((if (cc) n / 2 else n * prevalence) / v0)
+  pf <- function(n, es = auc) .pow_z(m1(n, es), sqrt(.v_auc(es, r) / v0), alpha, 2)
+  pw <- pf(n)
+  inputs <- c(list("Expected AUC (H\u2081)" = auc, "Null value AUC\u2080 (H\u2080)" = auc0),
+              if (!cc) list(`Prevalence P` = prevalence),
+              list("Significance level \u03b1 (two-sided)" = alpha, "Power (1 \u2212 \u03b2)" = power,
+                   Design = if (cc) "Case-control (equal numbers, recruited separately)" else "Prospective (consecutive / cross-sectional)"))
+  outputs <- c(list("z\u2081\u208b\u03b1/\u2082" = za, "z\u2081\u208b\u03b2" = zb, `Non-diseased per diseased R` = r,
+                    "Variance V(AUC\u2080) under H\u2080" = v0, "Variance V(AUC) under H\u2081" = .v_auc(auc, r)),
+               if (cc) list(`Diseased (cases) needed` = nd, `Non-diseased (controls) needed` = nd) else
+                 list(`Diseased needed` = nd),
+               list(`Total sample size` = n),
+               if (!cc) list(`Expected diseased in sample` = ceiling(n * prevalence - 1e-9),
+                             `Expected non-diseased in sample` = ceiling(n * (1 - prevalence) - 1e-9)),
+               list(`Actual power` = pw))
+  test_txt <- sprintf("to detect an area under the ROC curve (AUC) of %s against a null value of %s with a two-sided \u03b1 = %s and power (1 \u2212 \u03b2) = %s (actual power = %s; binormal variance; Hajian-Tilaki, 2014).",
+                      .apa(auc, 2, FALSE), .apa(auc0, 2, FALSE), .apa(alpha, 2, FALSE), .apa(power, 2, FALSE), .apa(pw, 3, FALSE))
+  sentence <- if (cc)
+    sprintf("For the diagnostic accuracy study, with diseased and non-diseased participants recruited separately in equal numbers, %s diseased and %s non-diseased participants (N = %s) were required %s",
+            .n_fmt(nd), .n_fmt(nd), .n_fmt(n), test_txt) else
+    sprintf("For the diagnostic accuracy study, a total of N = %s participants (%s expected to have the disease, given a prevalence of %s) was required %s",
+            .n_fmt(n), .n_fmt(ceiling(n * prevalence - 1e-9)), .pct(prevalence), test_txt)
+  .ssc(test = "Diagnostic accuracy: test of the area under the ROC curve against a null value (Hajian-Tilaki, 2014)",
+       name = "diagnostic accuracy study (AUC test)", inputs = inputs, outputs = outputs, n = n, power = pw,
+       groups = if (cc) c(Diseased = nd, `Non-diseased` = nd),
+       method = if (cc) "Case-control sampling; binormal variance of the AUC" else "Binormal variance of the AUC",
+       formula = list(tex = c("n_{D} = \\frac{\\left[z_{1-\\alpha/2}\\sqrt{V(AUC_{0})} + z_{1-\\beta}\\sqrt{V(AUC)}\\right]^{2}}{(AUC - AUC_{0})^{2}}",
+                              "V(AUC) = 0.0099\\,e^{-a^{2}/2}\\left[(5a^{2}+8) + \\frac{a^{2}+8}{R}\\right], \\qquad a = 1.414\\,\\Phi^{-1}(AUC)",
+                              if (cc) "R = 1, \\qquad N = 2\\,n_{D}" else "R = \\frac{1-P}{P}, \\qquad N = \\frac{n_{D}}{P}"),
+                      text = paste("n(diseased) = [z\u2081\u208b\u03b1/\u2082\u221aV(AUC\u2080) + z\u2081\u208b\u03b2\u221aV(AUC)]\u00b2/(AUC \u2212 AUC\u2080)\u00b2 (Hajian-Tilaki, 2014, Eq. 7.5), with the binormal variance V(AUC) = 0.0099\u00b7e^(\u2212a\u00b2/2)\u00b7[(5a\u00b2 + 8) + (a\u00b2 + 8)/R], a = 1.414\u00b7\u03a6\u207b\u00b9(AUC), taken at AUC\u2080 under H\u2080 and at the expected AUC under H\u2081, and R non-diseased per diseased participant;",
+                                   if (cc) "R = 1 (equal numbers recruited separately) and N = 2\u00b7n(diseased)." else "R = (1 \u2212 P)/P and N = n(diseased)/P.")),
+       sentence = sentence, refs = "hajian2014", power_fun = pf, target = power,
+       es_axis = .axis("AUC", auc, lim = c(0, 1), null = auc0),
+       dist = list(family = "z", m1 = m1(n, auc), s1 = sqrt(.v_auc(auc, r) / v0), tails = 2, crit = za),
+       symbols = c("n_D", "z_a", "z_b", "V_auc", "AUC", "AUC0", "a_bin", "R_ratio", "Phi_inv", if (!cc) "P_prev", "N"),
        curve = list(xlab = "Prevalence P", x = prevalence,
                     fun = function(p) if (cc) rep(n, length(p)) else ceiling(n_dis(p) / p - 1e-9),
                     range = c(0.005, 0.95), log = TRUE))

@@ -200,7 +200,10 @@ es_block <- function(r) {
   it <- interpret_es(es$value, es$type)
   if (!nrow(it)) return(NULL)
   div(class = "ss-es",
-      div(tags$b("Effect size: "), HTML(es$symbol), " = ", fmt_val(signif(es$value, 4))),
+      div(tags$b("Effect size: "), HTML(es$symbol), " = ", fmt_val(signif(es$value, 4)),
+          # the value to type into G*Power, which takes f (ANOVA) or f-squared (regression)
+          switch(es$type, eta2 = sprintf(" (G*Power's effect size f = %s)", fmt_val(signif(sqrt(es$value / (1 - es$value)), 4))),
+                 R2 = sprintf(" (G*Power's effect size f² = %s)", fmt_val(signif(es$value / (1 - es$value), 4))))),
       tags$ul(class = "ss-es-list", lapply(seq_len(nrow(it)), function(i)
         tags$li(span(class = "ss-es-label", cap1(it$label[i])), " — ", it$source[i],
                 info(paste("Benchmarks:", it$benchmarks[i]))))))
@@ -343,7 +346,8 @@ calc_server <- function(spec, plan) moduleServer(spec$id, function(input, output
   output$fixed_out <- renderUI({
     n <- input$fixed_n
     r <- res()
-    if (!nz(n) || is.null(r$power_fun)) return(NULL)
+    if (!nz(n)) return(NULL)
+    if (is.null(r$power_fun)) return(div(class = "small text-muted", "Power applies to tests only; this calculation is precision-based."))
     if (n < 1 || n != round(n)) return(div(class = "small text-muted", "Enter a whole number of participants."))
     pw <- ss_power(r, n)
     es <- tryCatch(ss_sensitivity(r, n), error = function(e) NA_real_)

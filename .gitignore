@@ -6,3 +6,5 @@
 sampsizer_*.tar.gz
 rsconnect/
 inst/app/rsconnect/
+.Rprofile
+renv/

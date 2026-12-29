@@ -1,0 +1,3 @@
+Reviewer 2: "Why 30?"
+
+sampsizer turns a result from a published study into the number of participants you need, then writes the sample-size section with formulas and references. Free R package and Shiny app: github.com/jllcalorio/sampsizer

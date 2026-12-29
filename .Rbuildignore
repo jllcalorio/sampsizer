@@ -14,3 +14,4 @@
 ^inst/app/rsconnect$
 ^README\.Rmd$
 ^dev$
+^brag-output$

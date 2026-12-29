@@ -198,3 +198,11 @@ stopifnot(err(ss_ttest_ind(d = -0.5)), err(ss_correlation(rho = 0.3, rho0 = 0.3)
           err(es_or(p0 = 0, p1 = 0.2)), err(ss_power(ss_proportion(), 100)), err(ss_power(x, 10.5)),
           err(allocate_strata(100, sizes = c(A = 10.5, B = 20))), err(allocate_strata(100, sizes = c(A = 10, B = 20), sd = 1)),
           err(ss_diagnostic(auc0 = 0.7)), err(ss_diagnostic(auc = 0.7, auc0 = 0.7)))
+
+# The app builds in a C (non-UTF-8) locale with its labels intact, not as "Kendall's <U+03C4>". Keep this
+# check last: it changes the locale and the working directory.
+Sys.setlocale("LC_CTYPE", "C")
+setwd(system.file("app", package = "sampsizer"))
+app <- eval(parse("app.R", encoding = "UTF-8"))   # assigned, because printing a Shiny app runs it
+txt <- rapply(ui, identity, "character", how = "unlist")
+stopifnot(any(grepl("Kendall's \u03c4", txt, fixed = TRUE)), !any(grepl("U+", txt, fixed = TRUE)))

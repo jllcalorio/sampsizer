@@ -8,6 +8,8 @@ library(sampsizer)
 `%||%` <- function(a, b) if (is.null(a) || length(a) == 0) b else a
 
 # Input specifications (used in specs.R) -----------------------------------------
+# Choices with a non-ASCII label need setNames(values, labels): R translates argument names to the
+# native encoding, so in a C locale c("Kendall's τ" = "kendall") is named "Kendall's <U+03C4>".
 num <- function(id, label, value, tip = NULL, min = NA, max = NA, step = 0.01, cond = NULL)
   list(type = "num", id = id, label = label, value = value, tip = tip, min = min,
        max = max, step = step, cond = cond)
@@ -243,8 +245,8 @@ hero <- function(r) {
 
 # Calculator module ---------------------------------------------------------------
 plot_choices <- function(spec) {
-  spec$plots %||% c("Power curve" = "power", "Sample size by effect size" = "effect",
-                    "Distributions (H₀ vs H₁)" = "dist")
+  spec$plots %||% stats::setNames(c("power", "effect", "dist"),
+                                  c("Power curve", "Sample size by effect size", "Distributions (H₀ vs H₁)"))
 }
 
 det_modal_ui <- function(spec, ns) {
@@ -568,7 +570,11 @@ plan_server <- function(input, output, session, plan) {
                                     content = function(file) writeLines(enc2utf8(ms(format = "text")), file, useBytes = TRUE))
 }
 
-source("specs.R", local = TRUE, encoding = "UTF-8")
+# Not source("specs.R"): that re-encodes the file to the native encoding, which fails in a C
+# (non-UTF-8) locale. From an unopened connection it is read as UTF-8 in every locale.
+specs_file <- file("specs.R", encoding = "UTF-8")
+source(specs_file, local = TRUE, encoding = "UTF-8")
+close(specs_file)
 
 # Layout --------------------------------------------------------------------------
 menu_of <- function(m) Filter(function(s) identical(s$menu, m), specs)

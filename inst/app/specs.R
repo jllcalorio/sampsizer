@@ -147,9 +147,9 @@ specs <- list(
     when = "Use to test whether two variables are associated, H₀: ρ = ρ₀ (usually 0). The exact bivariate normal model is the G*Power test meant for an ordinary Pearson correlation (not the 'Pearson: dependent/independent' tests, which compare two correlations).",
     inputs = list(
       inp_tails(),
-      sel("method", "Correlation coefficient you will report", c("Pearson's r (exact, G*Power)" = "pearson",
-                                                                 "Spearman's ρₛ" = "spearman",
-                                                                 "Kendall's τ" = "kendall"), "pearson",
+      sel("method", "Correlation coefficient you will report",
+          stats::setNames(c("pearson", "spearman", "kendall"),
+                          c("Pearson's r (exact, G*Power)", "Spearman's ρₛ", "Kendall's τ")), "pearson",
           "<b>Pearson</b> for two continuous, roughly normal variables: identical to G*Power. <b>Spearman</b> or <b>Kendall</b> for ranks, ordinal (e.g. Likert) or non-normal data: G*Power has no rank-correlation procedure, so the sample size uses the Fisher-z variances of Bonett and Wright (2000), which are larger than Pearson's."),
       num("rho", "Expected correlation under H₁, ρ (r from previous studies)", 0.3,
           "The correlation you expect in the population: the r (or ρₛ, τ) reported by similar studies, e.g. 'r(98) = .32, p < .01' → 0.32. Small .10, medium .30, large .50 (Cohen, 1988). Negative correlations are entered with the minus sign. <br><i>G*Power field: Correlation ρ H1</i>", -0.99, 0.99, 0.05),
@@ -642,8 +642,10 @@ specs <- list(
       det("design", "Design helper: numerator df and number of groups from factor levels",
           list(num("d_a", "Levels of factor A", 2, NULL, 2, step = 1), num("d_b", "Levels of factor B (1 if none)", 3, NULL, 1, step = 1),
                num("d_c", "Levels of factor C (1 if none)", 1, NULL, 1, step = 1),
-               sel("d_eff", "Effect to power", c("Main effect A" = "A", "Main effect B" = "B", "Main effect C" = "C", "Interaction A × B" = "AB",
-                                                 "Interaction A × C" = "AC", "Interaction B × C" = "BC", "Interaction A × B × C" = "ABC"), "AB")),
+               sel("d_eff", "Effect to power",
+                   stats::setNames(c("A", "B", "C", "AB", "AC", "BC", "ABC"),
+                                   c("Main effect A", "Main effect B", "Main effect C", "Interaction A × B",
+                                     "Interaction A × C", "Interaction B × C", "Interaction A × B × C")), "AB")),
           function(v) {
             lv <- c(A = v$d_a, B = v$d_b, C = v$d_c)
             fac <- strsplit(v$d_eff, "")[[1]]
@@ -673,9 +675,11 @@ specs <- list(
 
 rm_spec <- function(effect, id, nav, title, gpower, aka, when, groups) {
   inputs <- list(
-    sel("es_spec", "Effect size specification", c("As in SPSS: partial η² as articles report it" = "spss",
-                                                   "As in Cohen (1988): partial η², λ from N (G*Power's recommendation)" = "cohen",
-                                                   "As in G*Power 3.0 (correlation entered separately)" = "gpower"), "spss",
+    sel("es_spec", "Effect size specification",
+        stats::setNames(c("spss", "cohen", "gpower"),
+                        c("As in SPSS: partial η² as articles report it",
+                          "As in Cohen (1988): partial η², λ from N (G*Power's recommendation)",
+                          "As in G*Power 3.0 (correlation entered separately)")), "spss",
         "<b>As in SPSS</b>: use for a partial η² reported in a repeated-measures ANOVA (SPSS, jamovi, JASP); it already contains the correlation among the measures, so ρ is not used (Lakens, 2013). <b>As in Cohen (1988)</b> (marked 'recommended' in G*Power): also takes the partial η² as reported, but λ = f²·N instead of f² × error df. For between effects, or with two measurements, N is about the same as As in SPSS (8 vs 9 in Lakens's example); for within and interaction effects with three or more measurements N is larger, because the error df grow with m − 1 and N does not. <b>As in G*Power 3.0</b> (G*Power's own default): the effect is defined from the means and the SD of the scores, f = SD of the means ÷ SD of the scores and η² = f²/(1 + f²), with the correlation entered separately. Entering an SPSS partial η² there understates N. <br><i>G*Power: Options › Effect size specification</i>"),
     inp_eta2("Effect size, partial η²"),
     inp_alpha(), inp_power(),
@@ -832,7 +836,8 @@ specs <- c(specs, list(
       num("p_disc", "Proportion of discordant pairs, π_D", 0.3,
           "Share of all pairs whose two outcomes differ: π₁₂ + π₂₁. More discordant pairs means fewer pairs are needed. <br><i>G*Power field: Prop discordant pairs</i>", 0, 1, 0.05),
       inp_alpha(), inp_power(),
-      sel("balance", "Alpha balancing (two-tailed test)", c("α/2 in each tail (G*Power default)" = "equal", "α/2 in the minor tail, the rest in the major tail" = "minor"), "equal",
+      sel("balance", "Alpha balancing (two-tailed test)",
+          stats::setNames(c("equal", "minor"), c("α/2 in each tail (G*Power default)", "α/2 in the minor tail, the rest in the major tail")), "equal",
           "The exact test cannot use α exactly. G*Power's default gives α/2 to each tail. The alternative (O'Brien's choice) gives α/2 to the tail away from the effect and the rest of α to the other tail: a little more power. <br><i>G*Power: Options › Alpha balancing</i>",
           cond = "input.tails == '2'")),
     es_id = "or",
@@ -882,7 +887,7 @@ specs <- c(specs, list(
     when = "Use for descriptive surveys whose aim is to <b>estimate</b> a percentage (prevalence, proportion who agree) with a given precision, not to test a hypothesis.",
     inputs = list(
       num("p", "Expected proportion, p", 0.5, "Expected share with the characteristic, e.g. prevalence from an earlier survey. <b>0.5</b> gives the largest, safest sample when unknown.", 0, 1, 0.05),
-      sel("rel", "Precision type", c("Absolute (± percentage points)" = "abs", "Relative (fraction of p)" = "rel"), "abs",
+      sel("rel", "Precision type", stats::setNames(c("abs", "rel"), c("Absolute (± percentage points)", "Relative (fraction of p)")), "abs",
           "Absolute: ±0.05 means the estimate lies within 5 percentage points. Relative: ±0.20 means within 20% of p (e.g. 2% ± 0.4%), recommended when p is below about 10% (Lwanga & Lemeshow, 1991)."),
       num("margin", "Margin of error, e (or relative precision, ε)", 0.05, "Half-width of the confidence interval. 0.05 (±5 points) is common; ±3 points for national surveys; 0.10–0.20 relative precision for rare conditions.", 0, 1, 0.01),
       inp_conf(), inp_pop()),
@@ -957,8 +962,10 @@ specs <- c(specs, list(
     aka = "Diagnostic accuracy study, validation of a screening test, sensitivity and specificity estimation, ROC analysis (STARD).",
     when = "Use to estimate a test's sensitivity and specificity, or the area under its ROC curve (AUC), with a chosen confidence-interval width, or to show that its AUC exceeds a null value. For <b>rare diseases</b>, a prevalence-based (prospective) sample becomes huge: recruit cases and non-cases separately (case-control design).",
     inputs = list(
-      sel("measure", "What to calculate", c("Estimate sensitivity and specificity (Buderer, 1996)" = "sesp", "Estimate the area under the ROC curve, AUC (Hajian-Tilaki, 2014)" = "auc",
-                                            "Test the AUC against a null value, AUC₀ (Hajian-Tilaki, 2014)" = "auc_test"), "sesp",
+      sel("measure", "What to calculate",
+          stats::setNames(c("sesp", "auc", "auc_test"),
+                          c("Estimate sensitivity and specificity (Buderer, 1996)", "Estimate the area under the ROC curve, AUC (Hajian-Tilaki, 2014)",
+                            "Test the AUC against a null value, AUC₀ (Hajian-Tilaki, 2014)")), "sesp",
           "<b>Sensitivity and specificity</b>: for a test with a positive/negative result. <b>AUC</b>: for a test with a continuous or ordinal result (a score, a biomarker level), summarised by the area under its ROC curve; the variance comes from the binormal model (Hajian-Tilaki, 2014). <b>Estimate</b> sizes the study for a confidence interval of a chosen width; <b>Test</b> sizes it to show, with the chosen power, that the AUC differs from AUC₀."),
       sel("design", "Recruitment design", c("Prospective (uses prevalence)" = "prospective", "Case-control (separate recruitment)" = "case-control"), "prospective",
           "<b>Prospective</b>: everyone eligible is tested, so the number of diseased depends on the prevalence (Buderer, 1996). <b>Case-control</b>: known cases and non-cases are recruited separately — needed for rare diseases (Hajian-Tilaki, 2014)."),
@@ -973,8 +980,9 @@ specs <- c(specs, list(
     calc = function(v) ss_diagnostic(sens = v$sens, spec = v$spec, prevalence = v$prev, precision = v$prec, conf = v$conf, design = v$design,
                                       auc = if (v$measure != "sesp") v$auc, auc0 = if (v$measure == "auc_test") v$auc0,
                                       alpha = v$alpha, power = v$power),
-    plots = c("Sample size by prevalence" = "curve", "Power curve (AUC test)" = "power", "Distributions (AUC test)" = "dist",
-              "Se × Sp heatmap (Se and Sp only)" = "heatmap"),
+    plots = stats::setNames(c("curve", "power", "dist", "heatmap"),
+                            c("Sample size by prevalence", "Power curve (AUC test)", "Distributions (AUC test)",
+                              "Se × Sp heatmap (Se and Sp only)")),
     extra = function(r, v) {
       if (v$measure != "sesp") return(NULL)
       sens_txt <- if (v$sens < 0.75) "relatively low: a notable share of true cases may be missed (false negatives); consider whether this is clinically acceptable." else

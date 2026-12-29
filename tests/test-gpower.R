@@ -184,6 +184,13 @@ keys <- c(unlist(lapply(calcs, `[[`, "symbols")),
                                             strata = c(A = 100, B = 50), min_stratum = 20, strata_sd = c(3, 4)))$blocks, `[[`, "symbols")))
 stopifnot(all(keys %in% names(sampsizer:::.sym)))
 
+# Labels and plot symbols stay Unicode in a C locale, where R names list("\u03b1" = 1) "<U+03B1>"
+labs <- unlist(lapply(calcs, function(x) names(c(x$inputs, x$outputs))))
+stopifnot("Significance level \u03b1" %in% labs, !any(grepl("<U+", labs, fixed = TRUE)),
+          identical(names(sampsizer:::.uni_names(list("R<U+00B2> <U+03B1>" = 1))), "R\u00b2 \u03b1"),
+          all(vapply(c("\u03c1", "\u03c1\u209b", "\u03c4", "exp(\u03b2\u2081)", "\u03b7\u00b2", "partial \u03b7\u00b2", "R\u00b2", "f\u00b2"),
+                     function(s) is.language(sampsizer:::.sym_expr(s)), TRUE)))
+
 # Invalid inputs stop with a message instead of returning nonsense
 err <- function(expr) inherits(tryCatch(expr, error = function(e) e), "error")
 stopifnot(err(ss_ttest_ind(d = -0.5)), err(ss_correlation(rho = 0.3, rho0 = 0.3)), err(ss_mcnemar(or = 1)),

@@ -1,5 +1,7 @@
 # Internal helpers shared by all calculators. Only print.ssc() is exported.
 # Note: string literals in R/ use \uXXXX escapes so the code stays ASCII (CRAN).
+# Never look up a non-ASCII argument name: R translates those to the native encoding, so in a
+# C (non-UTF-8) locale c("\u03b1" = 1) is named "<U+03B1>". Strings passed as values are safe.
 
 # Validate a single number; `lo`/`hi` are open bounds when *_open = TRUE.
 .chk <- function(x, name, lo = -Inf, hi = Inf, lo_open = FALSE,
@@ -99,6 +101,16 @@
 
 .tail_lab <- function(tails) if (tails == 2) "Two" else "One"
 
+# Turns "<U+03B1>" in the names of `l` back into the character (see the note at the top).
+# simplified: one repair for the labels of all calculators; R still warns "unable to translate"
+# when it installs or loads them in a C locale, which only labels passed as values would avoid.
+.uni_names <- function(l) {
+  rx <- gregexpr("<U\\+[0-9A-F]{4}>", names(l))
+  regmatches(names(l), rx) <- lapply(regmatches(names(l), rx), function(u)
+    intToUtf8(strtoi(substr(u, 4, 7), 16L), multiple = TRUE))
+  l
+}
+
 # Constructor for the result object returned by every ss_*() function.
 .ssc <- function(test, name, inputs, outputs, n, power = NA_real_, es = NULL,
                  groups = NULL, method = NULL, formula = NULL, sentence = NULL,
@@ -106,8 +118,8 @@
                  target = NA_real_, precision = FALSE, es_axis = NULL, plot_fun = NULL,
                  symbols = NULL, note = NULL) {
   structure(list(
-    test = test, name = name, method = method, inputs = inputs,
-    outputs = outputs, n = n, power = power, es = es, groups = groups,
+    test = test, name = name, method = method, inputs = .uni_names(inputs),
+    outputs = .uni_names(outputs), n = n, power = power, es = es, groups = groups,
     formula = formula, sentence = sentence,
     refs = unique(c(refs, .cited(c(sentence, formula$text, method, note)))),
     power_fun = power_fun, dist = dist, curve = curve, target = target,
@@ -277,9 +289,9 @@ ss_sensitivity <- function(x, n, power = x$target) {
   digits <- as.character(0:9)
   scripts <- list(
     `_` = c(stats::setNames(digits, intToUtf8(0x2080:0x2089, multiple = TRUE)),
-            "\u208b" = "-", "\u2095" = "h", "\u1d62" = "i", "\u209b" = "s"),
+            stats::setNames(c("-", "h", "i", "s"), c("\u208b", "\u2095", "\u1d62", "\u209b"))),
     `^` = c(stats::setNames(digits, intToUtf8(c(0x2070, 0xb9, 0xb2, 0xb3, 0x2074:0x2079), multiple = TRUE)),
-            "\u207b" = "-"))
+            stats::setNames("-", "\u207b")))
   for (op in names(scripts)) {
     map <- scripts[[op]]
     # a run of sub- or superscripts becomes one group (two would be a TeX "double subscript"
@@ -291,12 +303,13 @@ ss_sensitivity <- function(x, n, power = x$target) {
              paste(map[ch[ch %in% names(map)]], collapse = ""), "}\002")
     }, "", USE.NAMES = FALSE))
   }
-  sym <- c("\u03b1" = "\\alpha", "\u03b2" = "\\beta", "\u03b4" = "\\delta", "\u03b5" = "\\varepsilon",
-           "\u03b7" = "\\eta", "\u03bb" = "\\lambda", "\u03bc" = "\\mu", "\u03c0" = "\\pi", "\u03c1" = "\\rho",
-           "\u03c3" = "\\sigma", "\u03a3" = "\\Sigma", "\u03a6" = "\\Phi", "\u03c4" = "\\tau", "\u03c7" = "\\chi",
-           "\u2212" = "-", "\u00b1" = "\\pm", "\u00d7" = "\\times", "\u00b7" = "\\cdot", "\u221a" = "\\surd",
-           "\u2248" = "\\approx", "\u2264" = "\\leq", "\u2265" = "\\geq", "\u2308" = "\\lceil",
-           "\u2309" = "\\rceil", "\u2032" = "'", "\u00bd" = "\\frac{1}{2}")
+  sym <- c("\u03b1", "\\alpha", "\u03b2", "\\beta", "\u03b4", "\\delta", "\u03b5", "\\varepsilon",
+           "\u03b7", "\\eta", "\u03bb", "\\lambda", "\u03bc", "\\mu", "\u03c0", "\\pi", "\u03c1", "\\rho",
+           "\u03c3", "\\sigma", "\u03a3", "\\Sigma", "\u03a6", "\\Phi", "\u03c4", "\\tau", "\u03c7", "\\chi",
+           "\u2212", "-", "\u00b1", "\\pm", "\u00d7", "\\times", "\u00b7", "\\cdot", "\u221a", "\\surd",
+           "\u2248", "\\approx", "\u2264", "\\leq", "\u2265", "\\geq", "\u2308", "\\lceil",
+           "\u2309", "\\rceil", "\u2032", "'", "\u00bd", "\\frac{1}{2}")
+  sym <- stats::setNames(sym[c(FALSE, TRUE)], sym[c(TRUE, FALSE)])
   # a Greek letter with a combining hat or bar (beta-hat) takes the accent on the letter's command
   acc <- c(hat = "\u0302", bar = "\u0304")
   for (g in names(sym)) for (k in names(acc))

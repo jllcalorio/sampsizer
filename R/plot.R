@@ -19,11 +19,12 @@
   iconv(s, "UTF-8", "ASCII", sub = "?")
 }
 
-# plotmath expression for an effect-size symbol.
+# plotmath expression for an effect-size symbol, looked up by its plain-ASCII version.
 .sym_expr <- function(s) {
-  switch(s, "\u03c1" = quote(rho), "\u03c1\u209b" = quote(rho[s]), "\u03c4" = quote(tau),
-         "exp(\u03b2\u2081)" = quote(exp(beta[1])), "\u03b7\u00b2" = quote(eta^2), "partial \u03b7\u00b2" = quote(eta[p]^2), "R\u00b2" = quote(R^2), "f\u00b2" = quote(f^2), dz = quote(d[z]),
-         "Cohen's q" = "q", .asc(s))
+  s <- .asc(s)
+  switch(s, rho = quote(rho), rhos = quote(rho[s]), tau = quote(tau),
+         "exp(beta1)" = quote(exp(beta[1])), "eta^2" = quote(eta^2), "partial eta^2" = quote(eta[p]^2), "R^2" = quote(R^2), "f^2" = quote(f^2), dz = quote(d[z]),
+         "Cohen's q" = "q", s)
 }
 
 .lab_num <- function(v) {
